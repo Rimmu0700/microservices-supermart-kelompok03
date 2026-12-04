@@ -1,2 +1,5 @@
 backend/backend
 backend/supermart-bench
+
+# Tugas 6: kunci penandatanganan JWT hasil gen_jwk.py (jangan di-commit)
+gateway/symmetric-key.json
