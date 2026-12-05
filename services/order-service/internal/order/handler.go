@@ -5,6 +5,18 @@ import (
 	"github.com/nusantara-supermart/backend/pkg/response"
 )
 
+// ownsOrder: pelanggan hanya boleh mengakses pesanannya sendiri (identitas dari X-User-ID via gateway);
+// staf/admin boleh melihat semua. Mencegah Broken Object Level Authorization.
+func (h *Handler) ownsOrder(c fiber.Ctx, orderID string) bool {
+	userID, _ := c.Locals("userID").(string)
+	userRole, _ := c.Locals("userRole").(string)
+	if userRole != "CUSTOMER" {
+		return true
+	}
+	o, _, _, _, _, err := h.service.GetOrderByID(orderID)
+	return err == nil && o != nil && o.CustomerID == userID
+}
+
 type Handler struct {
 	service Service
 }
@@ -101,6 +113,9 @@ func (h *Handler) GetOrders(c fiber.Ctx) error {
 
 func (h *Handler) GetOrderByID(c fiber.Ctx) error {
 	id := c.Params("id")
+	if !h.ownsOrder(c, id) {
+		return response.Error(c, fiber.StatusForbidden, "Forbidden: pesanan bukan milik Anda", nil)
+	}
 	order, items, shipping, histories, notes, err := h.service.GetOrderByID(id)
 	if err != nil {
 		return response.Error(c, fiber.StatusNotFound, "Order not found", err.Error())
@@ -135,6 +150,9 @@ func (h *Handler) CancelOrder(c fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnauthorized, "Unauthorized", nil)
 	}
 	id := c.Params("id")
+	if !h.ownsOrder(c, id) {
+		return response.Error(c, fiber.StatusForbidden, "Forbidden: pesanan bukan milik Anda", nil)
+	}
 
 	var req CancelOrderRequest
 	if err := c.Bind().Body(&req); err != nil {
@@ -154,6 +172,9 @@ func (h *Handler) AddOrderNote(c fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnauthorized, "Unauthorized", nil)
 	}
 	id := c.Params("id")
+	if !h.ownsOrder(c, id) {
+		return response.Error(c, fiber.StatusForbidden, "Forbidden: pesanan bukan milik Anda", nil)
+	}
 
 	var req AddOrderNoteRequest
 	if err := c.Bind().Body(&req); err != nil {
