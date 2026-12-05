@@ -40,6 +40,14 @@ func GenerateToken(userID, email, role string, cfg *config.Config) (string, erro
 
 func AuthRequired(cfg *config.Config) fiber.Handler {
 	return func(c fiber.Ctx) error {
+		// Tugas 6: utamakan identitas terverifikasi dari API Gateway (tanpa parse ulang JWT / panggilan ke auth-service)
+		if userID, role, ok := GatewayIdentity(c); ok {
+			c.Locals("userID", userID)
+			c.Locals("userRole", role)
+			return c.Next()
+		}
+
+		// Cadangan: akses langsung tanpa gateway (uji lokal) tetap memvalidasi JWT sendiri
 		authHeader := c.Get("Authorization")
 		if authHeader == "" {
 			return response.Error(c, fiber.StatusUnauthorized, "Missing Authorization header", nil)

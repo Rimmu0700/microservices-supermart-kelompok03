@@ -102,7 +102,8 @@
           "client_max_rate": 10,
           "every": "1m",
           "client_capacity": 10,
-          "strategy": "ip"
+          "strategy": "header",
+          "key": "X-User-ID"
         }
       }
     },
@@ -728,7 +729,16 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "qos/ratelimit/router": {
+          "client_max_rate": 20,
+          "every": "1m",
+          "client_capacity": 20,
+          "strategy": "header",
+          "key": "X-User-ID"
+        }
+      }
     },
     {
       "endpoint": "/api/v1/invoices/{order_id}",
