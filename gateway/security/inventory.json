@@ -1,0 +1,128 @@
+{
+  "rules": {
+    "GET /api/v1/inventory/warehouses": {
+      "zone": "authenticated"
+    },
+    "GET /api/v1/inventory/warehouses/{id}/zones": {
+      "zone": "authenticated"
+    },
+    "GET /api/v1/inventory/stocks": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "PUT /api/v1/inventory/stocks/{id}/adjust": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "POST /api/v1/inventory/mutations": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "GET /api/v1/inventory/mutations": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "GET /api/v1/inventory/alerts": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "GET /api/v1/inventory/opnames": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "POST /api/v1/inventory/opnames": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "POST /api/v1/inventory/warehouses": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "GET /api/v1/procurement/suppliers": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "POST /api/v1/procurement/suppliers": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "GET /api/v1/procurement/purchase-orders": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "GET /api/v1/procurement/purchase-orders/{id}": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "POST /api/v1/procurement/purchase-orders": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "POST /api/v1/procurement/purchase-orders/{id}/approve": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "GET /api/v1/procurement/grn": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "POST /api/v1/procurement/grn": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    },
+    "GET /api/v1/procurement/invoices": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "WAREHOUSE_STAFF"
+      ]
+    }
+  }
+}
