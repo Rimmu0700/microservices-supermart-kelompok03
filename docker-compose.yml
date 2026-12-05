@@ -661,6 +661,7 @@ services:
     - 8000:8080
     volumes:
     - ./gateway/krakend.json:/etc/krakend/krakend.json:ro
+    - ./gateway/symmetric-key.json:/etc/krakend/symmetric-key.json:ro  # Tugas 6: JWK HS256 dari JWT_SECRET (python3 gateway/gen_jwk.py)
     depends_on:
     - auth-service
     - catalog-service

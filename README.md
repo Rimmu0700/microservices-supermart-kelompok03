@@ -27,7 +27,7 @@ README monolit lama diarsipkan di `docs/legacy/README-monolith-seed.md`.
 | logistics-service | pengiriman, kurir | logistics-db | ____ |
 
 Detail upstream/downstream, event, replika data, dan kontrak tiap service ada di `services/<nama>/README.md`.
-Keputusan arsitektur: `docs/architecture-decisions.md`. Catatan API Gateway: `docs/tugas5-api-gateway.md`.
+Keputusan arsitektur: `docs/architecture-decisions.md`. Catatan API Gateway: `docs/tugas5-api-gateway.md`. Keamanan terdistribusi (JWT/RBAC di gateway): `docs/tugas6-keamanan-terdistribusi.md`.
 
 ## Menjalankan
 ```bash
@@ -63,6 +63,7 @@ bash scripts/smoke-test.sh                          # satu transaksi belanja end
 python3 scripts/audit/audit_microservices.py        # audit otomatis kemandirian service
 bash scripts/gateway/01-uji-routing-dan-isolasi-port.sh   # ... sampai 04 (Tugas 5)
 bash scripts/demo/00-cek-prasyarat-sebelum-demo.sh        # skrip demo UTS (A-E, D1-D5)
+python3 gateway/gen_jwk.py && bash scripts/security/01-uji-kontrol-akses-401-403.sh   # Tugas 6 (sampai 03)
 ```
 
 ## 👥 Daftar Akun Demo & Kredensial Pengujian

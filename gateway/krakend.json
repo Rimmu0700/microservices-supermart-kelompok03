@@ -111,7 +111,9 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {},
+      "input_headers": []
     },
     {
       "endpoint": "/api/v1/auth/login",
@@ -174,7 +176,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -184,7 +188,25 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/me",
@@ -193,7 +215,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -203,7 +227,25 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/addresses",
@@ -212,7 +254,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -222,7 +266,25 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/addresses",
@@ -231,7 +293,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -241,7 +305,25 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/addresses/{id}",
@@ -250,7 +332,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -260,7 +344,25 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/kyc",
@@ -269,7 +371,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -279,7 +383,25 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/kyc",
@@ -288,7 +410,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -298,7 +422,25 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/users",
@@ -307,7 +449,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -317,7 +461,28 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/users",
@@ -326,7 +491,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -336,7 +503,28 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/users/{id}",
@@ -345,7 +533,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -355,7 +545,28 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/users/{id}/status",
@@ -364,7 +575,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -374,7 +587,28 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/users/{id}",
@@ -383,7 +617,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -393,7 +629,28 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/roles",
@@ -402,7 +659,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -412,7 +671,28 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/permissions",
@@ -421,7 +701,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -431,7 +713,28 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/auth/kyc/{id}/verify",
@@ -440,7 +743,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -450,7 +755,28 @@
             "http://auth-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/support/faq",
@@ -472,7 +798,8 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/support/categories",
@@ -494,7 +821,8 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/support/tickets",
@@ -503,7 +831,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "category_id"
@@ -516,7 +846,25 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/support/tickets/{id}",
@@ -525,7 +873,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "category_id"
@@ -538,7 +888,25 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/support/tickets",
@@ -547,7 +915,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -557,7 +927,25 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/support/tickets/{id}/messages",
@@ -566,7 +954,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -576,7 +966,25 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/support/tickets/{id}/rate",
@@ -585,7 +993,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -595,7 +1005,25 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/support/disputes",
@@ -604,7 +1032,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "category_id"
@@ -617,7 +1047,25 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/support/disputes",
@@ -626,7 +1074,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -636,7 +1086,25 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/support/tickets/{id}/status",
@@ -645,7 +1113,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -655,7 +1125,29 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "CS_AGENT"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/support/tickets/{id}/assign",
@@ -664,7 +1156,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -674,7 +1168,29 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "CS_AGENT"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/support/faq",
@@ -683,7 +1199,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -693,7 +1211,29 @@
             "http://support-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "CS_AGENT"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/catalog/products",
@@ -712,7 +1252,8 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/catalog/products/{id}",
@@ -731,7 +1272,8 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/catalog/products/{id}/reviews",
@@ -750,7 +1292,8 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/catalog/categories",
@@ -769,7 +1312,8 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/catalog/brands",
@@ -788,7 +1332,8 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/catalog/products/{id}/summary",
@@ -807,7 +1352,8 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/catalog/products/{id}/reviews",
@@ -816,7 +1362,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -826,7 +1374,25 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/catalog/products",
@@ -835,7 +1401,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -845,7 +1413,28 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/catalog/products/{id}",
@@ -854,7 +1443,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -864,7 +1455,28 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/catalog/products/{id}",
@@ -873,7 +1485,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -883,7 +1497,28 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/catalog/categories",
@@ -892,7 +1527,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -902,7 +1539,28 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/catalog/brands",
@@ -911,7 +1569,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -921,7 +1581,28 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/promotions",
@@ -940,7 +1621,8 @@
             "http://promotion-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/promotions/vouchers",
@@ -959,7 +1641,8 @@
             "http://promotion-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/promotions/flash-sales",
@@ -978,7 +1661,8 @@
             "http://promotion-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/promotions/vouchers/validate",
@@ -987,7 +1671,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -997,7 +1683,25 @@
             "http://promotion-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/promotions/loyalty",
@@ -1006,7 +1710,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1016,7 +1722,25 @@
             "http://promotion-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/promotions/loyalty/redeem",
@@ -1025,7 +1749,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1035,7 +1761,25 @@
             "http://promotion-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/promotions",
@@ -1044,7 +1788,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1054,7 +1800,28 @@
             "http://promotion-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/promotions/vouchers",
@@ -1063,7 +1830,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1073,7 +1842,28 @@
             "http://promotion-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/storefront",
@@ -1105,7 +1895,9 @@
             "http://promotion-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {},
+      "input_headers": []
     },
     {
       "endpoint": "/api/v1/products/{id}",
@@ -1123,7 +1915,8 @@
             "http://catalog-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/inventory/warehouses",
@@ -1132,7 +1925,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "warehouse_id"
@@ -1145,7 +1940,25 @@
             "http://inventory-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/inventory/warehouses/{id}/zones",
@@ -1154,7 +1967,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "warehouse_id"
@@ -1167,7 +1982,25 @@
             "http://inventory-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/inventory/stocks",
@@ -1176,7 +2009,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "warehouse_id"
@@ -1189,7 +2024,29 @@
             "http://inventory-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/inventory/stocks/{id}/adjust",
@@ -1198,7 +2055,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1208,7 +2067,29 @@
             "http://inventory-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/inventory/mutations",
@@ -1217,7 +2098,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1227,7 +2110,29 @@
             "http://inventory-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/inventory/mutations",
@@ -1236,7 +2141,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "warehouse_id"
@@ -1249,7 +2156,29 @@
             "http://inventory-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/inventory/alerts",
@@ -1258,7 +2187,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "warehouse_id"
@@ -1271,7 +2202,29 @@
             "http://inventory-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/inventory/opnames",
@@ -1280,7 +2233,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "warehouse_id"
@@ -1293,7 +2248,29 @@
             "http://inventory-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/inventory/opnames",
@@ -1302,7 +2279,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1312,7 +2291,29 @@
             "http://inventory-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/inventory/warehouses",
@@ -1321,7 +2322,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1331,7 +2334,28 @@
             "http://inventory-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/procurement/suppliers",
@@ -1340,7 +2364,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "po_id"
@@ -1353,7 +2379,29 @@
             "http://procurement-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/procurement/suppliers",
@@ -1362,7 +2410,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1372,7 +2422,29 @@
             "http://procurement-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/procurement/purchase-orders",
@@ -1381,7 +2453,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "po_id"
@@ -1394,7 +2468,29 @@
             "http://procurement-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/procurement/purchase-orders/{id}",
@@ -1403,7 +2499,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "po_id"
@@ -1416,7 +2514,29 @@
             "http://procurement-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/procurement/purchase-orders",
@@ -1425,7 +2545,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1435,7 +2557,29 @@
             "http://procurement-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/procurement/purchase-orders/{id}/approve",
@@ -1444,7 +2588,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1454,7 +2600,29 @@
             "http://procurement-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/procurement/grn",
@@ -1463,7 +2631,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "po_id"
@@ -1476,7 +2646,29 @@
             "http://procurement-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/procurement/grn",
@@ -1485,7 +2677,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1495,7 +2689,29 @@
             "http://procurement-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/procurement/invoices",
@@ -1504,7 +2720,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "po_id"
@@ -1517,7 +2735,29 @@
             "http://procurement-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/orders/cart",
@@ -1526,7 +2766,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "status_id"
@@ -1539,7 +2781,28 @@
             "http://order-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "CUSTOMER"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/orders/cart",
@@ -1548,7 +2811,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1558,7 +2823,28 @@
             "http://order-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "CUSTOMER"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/orders/cart/{id}",
@@ -1567,7 +2853,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1577,7 +2865,28 @@
             "http://order-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "CUSTOMER"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/orders/cart/{id}",
@@ -1586,7 +2895,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1596,7 +2907,28 @@
             "http://order-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "CUSTOMER"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/orders/checkout",
@@ -1605,7 +2937,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1621,7 +2955,27 @@
           "client_max_rate": 10,
           "every": "1m",
           "client_capacity": 10,
-          "strategy": "ip"
+          "strategy": "header",
+          "key": "X-User-ID"
+        },
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "CUSTOMER"
+          ]
         }
       }
     },
@@ -1632,7 +2986,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "status_id"
@@ -1645,7 +3001,25 @@
             "http://order-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/orders",
@@ -1654,7 +3028,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "status_id"
@@ -1667,7 +3043,25 @@
             "http://order-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/orders/{id}",
@@ -1676,7 +3070,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "status_id"
@@ -1689,7 +3085,25 @@
             "http://order-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/orders/{id}/cancel",
@@ -1698,7 +3112,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1708,7 +3124,25 @@
             "http://order-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/orders/{id}/notes",
@@ -1717,7 +3151,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1727,7 +3163,25 @@
             "http://order-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/orders/{id}/status",
@@ -1736,7 +3190,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1746,7 +3202,29 @@
             "http://order-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/payments/methods",
@@ -1765,7 +3243,8 @@
             "http://payment-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/payments/invoices",
@@ -1774,7 +3253,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1784,7 +3265,25 @@
             "http://payment-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/payments/invoices/{id}",
@@ -1793,7 +3292,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1803,7 +3304,25 @@
             "http://payment-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/payments/invoices/order/{order_id}",
@@ -1812,7 +3331,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1822,7 +3343,25 @@
             "http://payment-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/payments/pay",
@@ -1831,7 +3370,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1841,7 +3382,25 @@
             "http://payment-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/payments/credits",
@@ -1850,7 +3409,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1860,7 +3421,25 @@
             "http://payment-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/payments/credits/topup",
@@ -1869,7 +3448,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1879,7 +3460,25 @@
             "http://payment-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/payments/refunds",
@@ -1888,7 +3487,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1898,7 +3499,25 @@
             "http://payment-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/payments/refunds",
@@ -1907,7 +3526,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1917,7 +3538,25 @@
             "http://payment-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/payments/refunds/{id}/approve",
@@ -1926,7 +3565,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -1936,7 +3577,28 @@
             "http://payment-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/logistics/couriers",
@@ -1959,7 +3621,8 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/logistics/services",
@@ -1982,7 +3645,8 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/logistics/rates",
@@ -2005,7 +3669,8 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {}
     },
     {
       "endpoint": "/api/v1/logistics/shipments/{id}",
@@ -2014,7 +3679,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "driver_id",
@@ -2028,7 +3695,25 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/logistics/order/{order_id}",
@@ -2037,7 +3722,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "driver_id",
@@ -2051,7 +3738,25 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/logistics/shipments",
@@ -2060,7 +3765,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "driver_id",
@@ -2074,7 +3781,30 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF",
+            "COURIER"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/logistics/shipments",
@@ -2083,7 +3813,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -2093,7 +3825,30 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF",
+            "COURIER"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/logistics/shipments/{id}/status",
@@ -2102,7 +3857,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -2112,7 +3869,30 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF",
+            "COURIER"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/logistics/shipments/{id}/pod",
@@ -2121,7 +3901,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -2131,7 +3913,30 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF",
+            "COURIER"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/logistics/runs",
@@ -2140,7 +3945,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "driver_id",
@@ -2154,7 +3961,30 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF",
+            "COURIER"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/logistics/drivers",
@@ -2163,7 +3993,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "driver_id",
@@ -2177,7 +4009,30 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF",
+            "COURIER"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/logistics/vehicles",
@@ -2186,7 +4041,9 @@
       "input_headers": [
         "Authorization",
         "Content-Type",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "input_query_strings": [
         "driver_id",
@@ -2200,7 +4057,30 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ],
+          "roles": [
+            "SUPER_ADMIN",
+            "WAREHOUSE_STAFF",
+            "COURIER"
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/order-summary/{order_id}",
@@ -2208,7 +4088,9 @@
       "output_encoding": "json",
       "timeout": "2500ms",
       "input_headers": [
-        "Authorization"
+        "Authorization",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -2247,7 +4129,32 @@
             "http://logistics-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "qos/ratelimit/router": {
+          "client_max_rate": 20,
+          "every": "1m",
+          "client_capacity": 20,
+          "strategy": "header",
+          "key": "X-User-ID"
+        },
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     },
     {
       "endpoint": "/api/v1/invoices/{order_id}",
@@ -2255,7 +4162,9 @@
       "output_encoding": "no-op",
       "input_headers": [
         "Authorization",
-        "Accept"
+        "Accept",
+        "X-User-ID",
+        "X-User-Role"
       ],
       "backend": [
         {
@@ -2265,7 +4174,25 @@
             "http://payment-service:3000"
           ]
         }
-      ]
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/etc/krakend/symmetric-key.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "propagate_claims": [
+            [
+              "sub",
+              "X-User-ID"
+            ],
+            [
+              "role",
+              "X-User-Role"
+            ]
+          ]
+        }
+      }
     }
   ]
 }

@@ -1,0 +1,127 @@
+{
+  "rules": {
+    "POST /api/v1/auth/login": {
+      "zone": "public"
+    },
+    "POST /api/v1/auth/register": {
+      "zone": "public"
+    },
+    "GET /api/v1/auth/me": {
+      "zone": "authenticated"
+    },
+    "PUT /api/v1/auth/me": {
+      "zone": "authenticated"
+    },
+    "GET /api/v1/auth/addresses": {
+      "zone": "authenticated"
+    },
+    "POST /api/v1/auth/addresses": {
+      "zone": "authenticated"
+    },
+    "DELETE /api/v1/auth/addresses/{id}": {
+      "zone": "authenticated"
+    },
+    "GET /api/v1/auth/kyc": {
+      "zone": "authenticated"
+    },
+    "POST /api/v1/auth/kyc": {
+      "zone": "authenticated"
+    },
+    "GET /api/v1/auth/users": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "POST /api/v1/auth/users": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "PUT /api/v1/auth/users/{id}": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "PUT /api/v1/auth/users/{id}/status": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "DELETE /api/v1/auth/users/{id}": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "GET /api/v1/auth/roles": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "GET /api/v1/auth/permissions": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "PUT /api/v1/auth/kyc/{id}/verify": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "GET /api/v1/support/faq": {
+      "zone": "public"
+    },
+    "GET /api/v1/support/categories": {
+      "zone": "public"
+    },
+    "GET /api/v1/support/tickets": {
+      "zone": "authenticated"
+    },
+    "GET /api/v1/support/tickets/{id}": {
+      "zone": "authenticated"
+    },
+    "POST /api/v1/support/tickets": {
+      "zone": "authenticated"
+    },
+    "POST /api/v1/support/tickets/{id}/messages": {
+      "zone": "authenticated"
+    },
+    "POST /api/v1/support/tickets/{id}/rate": {
+      "zone": "authenticated"
+    },
+    "GET /api/v1/support/disputes": {
+      "zone": "authenticated"
+    },
+    "POST /api/v1/support/disputes": {
+      "zone": "authenticated"
+    },
+    "PUT /api/v1/support/tickets/{id}/status": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "CS_AGENT"
+      ]
+    },
+    "PUT /api/v1/support/tickets/{id}/assign": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "CS_AGENT"
+      ]
+    },
+    "POST /api/v1/support/faq": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN",
+        "CS_AGENT"
+      ]
+    }
+  }
+}

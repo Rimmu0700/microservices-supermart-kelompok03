@@ -8,7 +8,9 @@
 | `routes/catalog.json` | Anggota 2 | Rute catalog dan promotion, alias `/products/{id}`, agregasi `/storefront` |
 | `routes/inventory.json` | Anggota 3 | Rute inventory dan procurement |
 | `routes/order.json` | Anggota 4 | Rute order, payment, logistics, alias `/invoices/{order_id}`, agregasi `/order-summary/{order_id}`, rate limit checkout |
-| `build_krakend.py` | Anggota 1 | Menggabungkan semua di atas menjadi `krakend.json` dan memeriksa konsistensi |
+| `security/base.json`, `security/<domain>.json` | Tugas 6 | Pengaturan JWT bersama + kebijakan zona per rute, dimiliki pemilik domain |
+| `gen_jwk.py` | Tugas 6 | Membuat `symmetric-key.json` (JWK HS256) dari `JWT_SECRET`; tidak di-commit |
+| `build_krakend.py` | Anggota 1 | Menggabungkan semua di atas + `security.json` menjadi `krakend.json` dan memeriksa konsistensi |
 | `krakend.json` | Anggota 1 | HASIL GABUNGAN yang dipasang ke container |
 | `tools/gen_routes_from_routers.py` | Anggota 1 | Pembuat kerangka awal rute dari berkas router Go (dipakai sekali) |
 

@@ -1,0 +1,7 @@
+{
+  "rules": {
+    "GET /api/v1/health": {
+      "zone": "public"
+    }
+  }
+}
