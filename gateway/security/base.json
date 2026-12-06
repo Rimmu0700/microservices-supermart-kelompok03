@@ -1,5 +1,5 @@
 {
-  "_catatan": "Kebijakan keamanan tepi (Tugas 6). Tiap rute WAJIB terdaftar di sini; build_krakend.py gagal bila ada rute tanpa kebijakan (fail-closed).",
+  "_catatan": "Pengaturan JWT bersama. Aturan per rute ada di security/<domain>.json (fail-closed di build_krakend.py).",
   "jwt": {
     "alg": "HS256",
     "jwk_local_path": "/etc/krakend/symmetric-key.json",

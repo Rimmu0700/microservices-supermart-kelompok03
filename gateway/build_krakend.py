@@ -21,7 +21,7 @@ sec = json.load(open(os.path.join(HERE, "security", "base.json"), encoding="utf-
 sec["rules"] = {}
 for name in ORDER:  # kebijakan per domain: security/<domain>.json, dimiliki anggota pemilik domain
     sp = os.path.join(HERE, "security", name + ".json")
-    if os.path.exists(sp): sec["rules"].update(json.load(open(sp, encoding="utf-8"))["rules"])
+    if name != "base" and os.path.exists(sp): sec["rules"].update(json.load(open(sp, encoding="utf-8")).get("rules", {}))
 ID_HEADERS = ["X-User-ID", "X-User-Role"]
 zones = {}
 for e in eps:

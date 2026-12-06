@@ -12,7 +12,7 @@ TA="$(login "$USER_A_EMAIL")"; TB="$(login "$USER_B_EMAIL")"
 title "Pengguna A membanjiri (30 permintaan beruntun)"
 CODES=""; for i in $(seq 1 30); do CODES="$CODES $(status "$BASE/order-summary/$ORDER_A" -H "Authorization: Bearer $TA")"; done; echo "  $CODES"
 N200=$(echo "$CODES" | tr ' ' '\n' | grep -c '^200$'); N429=$(echo "$CODES" | tr ' ' '\n' | grep -c '^429$')
-[ "$N429" -gt 0 ] && ok "A: $N200x HTTP 200 lalu $N429x HTTP 429" || bad "A tidak pernah terkena 429"
+[ "$N429" -gt 0 ] && ok "A: ${N200}x HTTP 200 lalu ${N429}x HTTP 429" || bad "A tidak pernah terkena 429"
 title "Pengguna B dari IP yang sama (segera setelah A ditolak)"
 show "$BASE/order-summary/$ORDER_B" -H "Authorization: Bearer $TB"
 SB="$(status "$BASE/order-summary/$ORDER_B" -H "Authorization: Bearer $TB")"; expect 200 "$SB" "B -> GET /order-summary/{id}"
