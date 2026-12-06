@@ -1,0 +1,91 @@
+{
+  "rules": {
+    "GET /api/v1/catalog/products": {
+      "zone": "public"
+    },
+    "GET /api/v1/catalog/products/{id}": {
+      "zone": "public"
+    },
+    "GET /api/v1/catalog/products/{id}/reviews": {
+      "zone": "public"
+    },
+    "GET /api/v1/catalog/categories": {
+      "zone": "public"
+    },
+    "GET /api/v1/catalog/brands": {
+      "zone": "public"
+    },
+    "GET /api/v1/catalog/products/{id}/summary": {
+      "zone": "public"
+    },
+    "POST /api/v1/catalog/products/{id}/reviews": {
+      "zone": "authenticated"
+    },
+    "POST /api/v1/catalog/products": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "PUT /api/v1/catalog/products/{id}": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "DELETE /api/v1/catalog/products/{id}": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "POST /api/v1/catalog/categories": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "POST /api/v1/catalog/brands": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "GET /api/v1/promotions": {
+      "zone": "public"
+    },
+    "GET /api/v1/promotions/vouchers": {
+      "zone": "public"
+    },
+    "GET /api/v1/promotions/flash-sales": {
+      "zone": "public"
+    },
+    "POST /api/v1/promotions/vouchers/validate": {
+      "zone": "authenticated"
+    },
+    "GET /api/v1/promotions/loyalty": {
+      "zone": "authenticated"
+    },
+    "POST /api/v1/promotions/loyalty/redeem": {
+      "zone": "authenticated"
+    },
+    "POST /api/v1/promotions": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "POST /api/v1/promotions/vouchers": {
+      "zone": "privileged",
+      "roles": [
+        "SUPER_ADMIN"
+      ]
+    },
+    "GET /api/v1/storefront": {
+      "zone": "public"
+    },
+    "GET /api/v1/products/{id}": {
+      "zone": "public"
+    }
+  }
+}
