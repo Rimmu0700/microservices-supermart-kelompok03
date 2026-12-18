@@ -1,0 +1,112 @@
+#==================================================================================================
+# ANGGOTA 1 - IDENTITY   : auth-service, support-service, api-gateway (KrakenD), Ingress
+#==================================================================================================
+
+#==================================================================================================
+# ANGGOTA 2 - CATALOG    : catalog-service, promotion-service, RabbitMQ
+#==================================================================================================
+# ---- Service catalog-db-svc (ClusterIP, hanya internal) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-db-svc
+  namespace: supermart-k8s
+  labels:
+    app: catalog-db
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: catalog-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+# ---- Service catalog-svc (ClusterIP) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-svc
+  namespace: supermart-k8s
+  labels:
+    app: catalog-service
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: catalog-service
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+    - name: grpc
+      port: 50051
+      targetPort: 50051
+---
+# ---- Service promotion-db-svc (ClusterIP, hanya internal) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: promotion-db-svc
+  namespace: supermart-k8s
+  labels:
+    app: promotion-db
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: promotion-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+# ---- Service promotion-svc (ClusterIP) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: promotion-svc
+  namespace: supermart-k8s
+  labels:
+    app: promotion-service
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: promotion-service
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+# ---- Service rabbitmq-svc (ClusterIP: AMQP 5672 & management 15672) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-svc
+  namespace: supermart-k8s
+  labels:
+    app: rabbitmq
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+    - name: management
+      port: 15672
+      targetPort: 15672
+---
+
+#==================================================================================================
+# ANGGOTA 3 - INVENTORY  : inventory-service, procurement-service, notification-worker
+#==================================================================================================
+
+#==================================================================================================
+# ANGGOTA 4 - ORDER      : order-service, payment-service, logistics-service
+#==================================================================================================
+
