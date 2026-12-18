@@ -1,0 +1,106 @@
+#==================================================================================================
+# ANGGOTA 1 - IDENTITY   : auth-service, support-service, api-gateway (KrakenD), Ingress
+#==================================================================================================
+# ---- Service auth-db-svc (ClusterIP, hanya internal) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-db-svc
+  namespace: supermart-k8s
+  labels:
+    app: auth-db
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: auth-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+# ---- Service auth-svc (ClusterIP) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-svc
+  namespace: supermart-k8s
+  labels:
+    app: auth-service
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: auth-service
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+# ---- Service support-db-svc (ClusterIP, hanya internal) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: support-db-svc
+  namespace: supermart-k8s
+  labels:
+    app: support-db
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: support-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+# ---- Service support-svc (ClusterIP) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: support-svc
+  namespace: supermart-k8s
+  labels:
+    app: support-service
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: support-service
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+# ---- Service gateway-svc (ClusterIP :80 -> KrakenD :8080), satu-satunya backend Ingress ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway-svc
+  namespace: supermart-k8s
+  labels:
+    app: api-gateway
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: api-gateway
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+
+#==================================================================================================
+# ANGGOTA 2 - CATALOG    : catalog-service, promotion-service, RabbitMQ
+#==================================================================================================
+
+#==================================================================================================
+# ANGGOTA 3 - INVENTORY  : inventory-service, procurement-service, notification-worker
+#==================================================================================================
+
+#==================================================================================================
+# ANGGOTA 4 - ORDER      : order-service, payment-service, logistics-service
+#==================================================================================================
+
