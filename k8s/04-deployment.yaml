@@ -1,419 +1,416 @@
 #==================================================================================================
 # ANGGOTA 1 - IDENTITY   : auth-service, support-service, api-gateway (KrakenD), Ingress
 #==================================================================================================
+# ---- Deployment auth-db (MySQL 8.0, data di PVC auth-db-pvc) ----
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-db
+  namespace: supermart-k8s
+  labels:
+    app: auth-db
+    part-of: supermart
+    tier: database
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # volume RWO: Pod lama harus mati dulu sebelum Pod baru memasang PVC
+  selector:
+    matchLabels:
+      app: auth-db
+  template:
+    metadata:
+      labels:
+        app: auth-db
+        part-of: supermart
+        tier: database
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - --default-authentication-plugin=mysql_native_password
+            - --innodb-buffer-pool-size=64M
+            - --performance-schema=OFF
+            - --max-connections=60
+          ports:
+            - containerPort: 3306
+              name: mysql
+          env:
+            - name: MYSQL_DATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: auth-config
+                  key: MYSQL_DATABASE
+            - name: MYSQL_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: auth-config
+                  key: MYSQL_USER
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-secret
+                  key: MYSQL_PASSWORD
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-secret
+                  key: MYSQL_ROOT_PASSWORD
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""]
+            initialDelaySeconds: 15
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 20
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""]
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+              subPath: mysql
+            - name: schema
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: auth-db-pvc
+        - name: schema
+          configMap:
+            name: auth-db-schema
+---
+# ---- Deployment auth-service (1 replika) ----
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: supermart-k8s
+  labels:
+    app: auth-service
+    part-of: supermart
+    tier: service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+        part-of: supermart
+        tier: service
+    spec:
+      containers:
+        - name: auth-service
+          image: supermart-auth:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 3000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: supermart-config
+            - configMapRef:
+                name: auth-config
+          env:
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-secret
+                  key: MYSQL_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: supermart-secret
+                  key: JWT_SECRET
+            - name: INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: supermart-secret
+                  key: INTERNAL_TOKEN
+            - name: AMQP_URI
+              valueFrom:
+                secretKeyRef:
+                  name: supermart-secret
+                  key: RABBITMQ_URI
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 3000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+---
+# ---- Deployment support-db (MySQL 8.0, data di PVC support-db-pvc) ----
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: support-db
+  namespace: supermart-k8s
+  labels:
+    app: support-db
+    part-of: supermart
+    tier: database
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # volume RWO: Pod lama harus mati dulu sebelum Pod baru memasang PVC
+  selector:
+    matchLabels:
+      app: support-db
+  template:
+    metadata:
+      labels:
+        app: support-db
+        part-of: supermart
+        tier: database
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - --default-authentication-plugin=mysql_native_password
+            - --innodb-buffer-pool-size=64M
+            - --performance-schema=OFF
+            - --max-connections=60
+          ports:
+            - containerPort: 3306
+              name: mysql
+          env:
+            - name: MYSQL_DATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: support-config
+                  key: MYSQL_DATABASE
+            - name: MYSQL_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: support-config
+                  key: MYSQL_USER
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: support-db-secret
+                  key: MYSQL_PASSWORD
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: support-db-secret
+                  key: MYSQL_ROOT_PASSWORD
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""]
+            initialDelaySeconds: 15
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 20
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""]
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+              subPath: mysql
+            - name: schema
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: support-db-pvc
+        - name: schema
+          configMap:
+            name: support-db-schema
+---
+# ---- Deployment support-service (1 replika) ----
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: support-service
+  namespace: supermart-k8s
+  labels:
+    app: support-service
+    part-of: supermart
+    tier: service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: support-service
+  template:
+    metadata:
+      labels:
+        app: support-service
+        part-of: supermart
+        tier: service
+    spec:
+      containers:
+        - name: support-service
+          image: supermart-support:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 3000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: supermart-config
+            - configMapRef:
+                name: support-config
+          env:
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: support-db-secret
+                  key: MYSQL_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: supermart-secret
+                  key: JWT_SECRET
+            - name: INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: supermart-secret
+                  key: INTERNAL_TOKEN
+            - name: AMQP_URI
+              valueFrom:
+                secretKeyRef:
+                  name: supermart-secret
+                  key: RABBITMQ_URI
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 3000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+---
+# ---- Deployment api-gateway (KrakenD 2.6.3; JWT/RBAC/agregasi/rate-limit dari Tugas 5-6) ----
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: supermart-k8s
+  labels:
+    app: api-gateway
+    part-of: supermart
+    tier: gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+        part-of: supermart
+        tier: gateway
+    spec:
+      containers:
+        - name: krakend
+          image: devopsfaith/krakend:2.6.3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /__health
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /__health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: krakend-config
+              mountPath: /etc/krakend/krakend.json
+              subPath: krakend.json
+              readOnly: true
+            - name: jwk
+              mountPath: /etc/krakend/symmetric-key.json
+              subPath: symmetric-key.json
+              readOnly: true
+      volumes:
+        - name: krakend-config
+          configMap:
+            name: gateway-krakend-config
+        - name: jwk
+          secret:
+            secretName: gateway-jwk-secret
+---
 
 #==================================================================================================
 # ANGGOTA 2 - CATALOG    : catalog-service, promotion-service, RabbitMQ
 #==================================================================================================
-# ---- Deployment catalog-db (MySQL 8.0, data di PVC catalog-db-pvc) ----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: catalog-db
-  namespace: supermart-k8s
-  labels:
-    app: catalog-db
-    part-of: supermart
-    tier: database
-spec:
-  replicas: 1
-  strategy:
-    type: Recreate          # volume RWO: Pod lama harus mati dulu sebelum Pod baru memasang PVC
-  selector:
-    matchLabels:
-      app: catalog-db
-  template:
-    metadata:
-      labels:
-        app: catalog-db
-        part-of: supermart
-        tier: database
-    spec:
-      containers:
-        - name: mysql
-          image: mysql:8.0
-          imagePullPolicy: IfNotPresent
-          args:
-            - --default-authentication-plugin=mysql_native_password
-            - --innodb-buffer-pool-size=64M
-            - --performance-schema=OFF
-            - --max-connections=60
-          ports:
-            - containerPort: 3306
-              name: mysql
-          env:
-            - name: MYSQL_DATABASE
-              valueFrom:
-                configMapKeyRef:
-                  name: catalog-config
-                  key: MYSQL_DATABASE
-            - name: MYSQL_USER
-              valueFrom:
-                configMapKeyRef:
-                  name: catalog-config
-                  key: MYSQL_USER
-            - name: MYSQL_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: catalog-db-secret
-                  key: MYSQL_PASSWORD
-            - name: MYSQL_ROOT_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: catalog-db-secret
-                  key: MYSQL_ROOT_PASSWORD
-          readinessProbe:
-            exec:
-              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""]
-            initialDelaySeconds: 15
-            periodSeconds: 5
-            timeoutSeconds: 5
-            failureThreshold: 20
-          livenessProbe:
-            exec:
-              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""]
-            initialDelaySeconds: 60
-            periodSeconds: 10
-            timeoutSeconds: 5
-            failureThreshold: 6
-          resources:
-            requests:
-              cpu: 50m
-              memory: 192Mi
-            limits:
-              memory: 512Mi
-          volumeMounts:
-            - name: data
-              mountPath: /var/lib/mysql
-              subPath: mysql
-            - name: schema
-              mountPath: /docker-entrypoint-initdb.d
-              readOnly: true
-      volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: catalog-db-pvc
-        - name: schema
-          configMap:
-            name: catalog-db-schema
----
-# ---- Deployment catalog-service (2 replika) ----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: catalog-service
-  namespace: supermart-k8s
-  labels:
-    app: catalog-service
-    part-of: supermart
-    tier: service
-spec:
-  replicas: 2
-  selector:
-    matchLabels:
-      app: catalog-service
-  template:
-    metadata:
-      labels:
-        app: catalog-service
-        part-of: supermart
-        tier: service
-    spec:
-      containers:
-        - name: catalog-service
-          image: supermart-catalog:latest
-          imagePullPolicy: Never
-          ports:
-            - containerPort: 3000
-              name: http
-            - containerPort: 50051
-              name: grpc
-          envFrom:
-            - configMapRef:
-                name: supermart-config
-            - configMapRef:
-                name: catalog-config
-          env:
-            - name: MYSQL_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: catalog-db-secret
-                  key: MYSQL_PASSWORD
-            - name: JWT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: supermart-secret
-                  key: JWT_SECRET
-            - name: INTERNAL_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: supermart-secret
-                  key: INTERNAL_TOKEN
-            - name: AMQP_URI
-              valueFrom:
-                secretKeyRef:
-                  name: supermart-secret
-                  key: RABBITMQ_URI
-          readinessProbe:
-            httpGet:
-              path: /api/v1/health
-              port: 3000
-            initialDelaySeconds: 5
-            periodSeconds: 5
-            timeoutSeconds: 3
-            failureThreshold: 12
-          livenessProbe:
-            httpGet:
-              path: /api/v1/health
-              port: 3000
-            initialDelaySeconds: 20
-            periodSeconds: 10
-            timeoutSeconds: 3
-            failureThreshold: 6
-          resources:
-            requests:
-              cpu: 25m
-              memory: 32Mi
-            limits:
-              memory: 256Mi
----
-# ---- Deployment promotion-db (MySQL 8.0, data di PVC promotion-db-pvc) ----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: promotion-db
-  namespace: supermart-k8s
-  labels:
-    app: promotion-db
-    part-of: supermart
-    tier: database
-spec:
-  replicas: 1
-  strategy:
-    type: Recreate          # volume RWO: Pod lama harus mati dulu sebelum Pod baru memasang PVC
-  selector:
-    matchLabels:
-      app: promotion-db
-  template:
-    metadata:
-      labels:
-        app: promotion-db
-        part-of: supermart
-        tier: database
-    spec:
-      containers:
-        - name: mysql
-          image: mysql:8.0
-          imagePullPolicy: IfNotPresent
-          args:
-            - --default-authentication-plugin=mysql_native_password
-            - --innodb-buffer-pool-size=64M
-            - --performance-schema=OFF
-            - --max-connections=60
-          ports:
-            - containerPort: 3306
-              name: mysql
-          env:
-            - name: MYSQL_DATABASE
-              valueFrom:
-                configMapKeyRef:
-                  name: promotion-config
-                  key: MYSQL_DATABASE
-            - name: MYSQL_USER
-              valueFrom:
-                configMapKeyRef:
-                  name: promotion-config
-                  key: MYSQL_USER
-            - name: MYSQL_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: promotion-db-secret
-                  key: MYSQL_PASSWORD
-            - name: MYSQL_ROOT_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: promotion-db-secret
-                  key: MYSQL_ROOT_PASSWORD
-          readinessProbe:
-            exec:
-              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""]
-            initialDelaySeconds: 15
-            periodSeconds: 5
-            timeoutSeconds: 5
-            failureThreshold: 20
-          livenessProbe:
-            exec:
-              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""]
-            initialDelaySeconds: 60
-            periodSeconds: 10
-            timeoutSeconds: 5
-            failureThreshold: 6
-          resources:
-            requests:
-              cpu: 50m
-              memory: 192Mi
-            limits:
-              memory: 512Mi
-          volumeMounts:
-            - name: data
-              mountPath: /var/lib/mysql
-              subPath: mysql
-            - name: schema
-              mountPath: /docker-entrypoint-initdb.d
-              readOnly: true
-      volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: promotion-db-pvc
-        - name: schema
-          configMap:
-            name: promotion-db-schema
----
-# ---- Deployment promotion-service (1 replika) ----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: promotion-service
-  namespace: supermart-k8s
-  labels:
-    app: promotion-service
-    part-of: supermart
-    tier: service
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: promotion-service
-  template:
-    metadata:
-      labels:
-        app: promotion-service
-        part-of: supermart
-        tier: service
-    spec:
-      containers:
-        - name: promotion-service
-          image: supermart-promotion:latest
-          imagePullPolicy: Never
-          ports:
-            - containerPort: 3000
-              name: http
-          envFrom:
-            - configMapRef:
-                name: supermart-config
-            - configMapRef:
-                name: promotion-config
-          env:
-            - name: MYSQL_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: promotion-db-secret
-                  key: MYSQL_PASSWORD
-            - name: JWT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: supermart-secret
-                  key: JWT_SECRET
-            - name: INTERNAL_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: supermart-secret
-                  key: INTERNAL_TOKEN
-            - name: AMQP_URI
-              valueFrom:
-                secretKeyRef:
-                  name: supermart-secret
-                  key: RABBITMQ_URI
-          readinessProbe:
-            httpGet:
-              path: /api/v1/health
-              port: 3000
-            initialDelaySeconds: 5
-            periodSeconds: 5
-            timeoutSeconds: 3
-            failureThreshold: 12
-          livenessProbe:
-            httpGet:
-              path: /api/v1/health
-              port: 3000
-            initialDelaySeconds: 20
-            periodSeconds: 10
-            timeoutSeconds: 3
-            failureThreshold: 6
-          resources:
-            requests:
-              cpu: 25m
-              memory: 32Mi
-            limits:
-              memory: 256Mi
----
-# ---- Deployment RabbitMQ 3.13 (AMQP :5672, management :15672; data & antrean durable di PVC rabbitmq-pvc) ----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: rabbitmq
-  namespace: supermart-k8s
-  labels:
-    app: rabbitmq
-    part-of: supermart
-    tier: broker
-spec:
-  replicas: 1
-  strategy:
-    type: Recreate
-  selector:
-    matchLabels:
-      app: rabbitmq
-  template:
-    metadata:
-      labels:
-        app: rabbitmq
-        part-of: supermart
-        tier: broker
-    spec:
-      hostname: rabbitmq      # hostname tetap agar folder mnesia (rabbit@rabbitmq) sama setelah Pod diganti
-      containers:
-        - name: rabbitmq
-          image: rabbitmq:3.13-management-alpine
-          imagePullPolicy: IfNotPresent
-          ports:
-            - containerPort: 5672
-              name: amqp
-            - containerPort: 15672
-              name: management
-          envFrom:
-            - configMapRef:
-                name: rabbitmq-config
-            - secretRef:
-                name: rabbitmq-secret
-          readinessProbe:
-            exec:
-              command: ["rabbitmq-diagnostics", "-q", "ping"]
-            initialDelaySeconds: 20
-            periodSeconds: 10
-            timeoutSeconds: 10
-            failureThreshold: 10
-          livenessProbe:
-            exec:
-              command: ["rabbitmq-diagnostics", "-q", "ping"]
-            initialDelaySeconds: 60
-            periodSeconds: 20
-            timeoutSeconds: 10
-            failureThreshold: 6
-          resources:
-            requests:
-              cpu: 100m
-              memory: 256Mi
-            limits:
-              memory: 768Mi
-          volumeMounts:
-            - name: data
-              mountPath: /var/lib/rabbitmq
-      volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: rabbitmq-pvc
----
 
 #==================================================================================================
 # ANGGOTA 3 - INVENTORY  : inventory-service, procurement-service, notification-worker
