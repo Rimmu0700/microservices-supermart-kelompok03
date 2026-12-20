@@ -1,0 +1,9 @@
+#==================================================================================================
+# ANGGOTA 1 - IDENTITY   : auth-service, support-service, api-gateway (KrakenD), Ingress
+#==================================================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: supermart-k8s
+  labels:
+    part-of: supermart

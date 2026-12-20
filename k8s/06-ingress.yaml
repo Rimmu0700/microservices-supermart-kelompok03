@@ -1,0 +1,24 @@
+#==================================================================================================
+# ANGGOTA 1 - IDENTITY   : auth-service, support-service, api-gateway (KrakenD), Ingress
+#==================================================================================================
+# ---- Ingress NGINX: satu-satunya pintu masuk luar kluster -> gateway-svc ----
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: supermart-ingress
+  namespace: supermart-k8s
+  labels:
+    part-of: supermart
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: supermart.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-svc
+                port:
+                  number: 80

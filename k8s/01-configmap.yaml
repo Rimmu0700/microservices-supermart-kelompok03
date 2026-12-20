@@ -1,172 +1,373 @@
 #==================================================================================================
 # BERSAMA (dikelola Anggota 1 - Identity)
 #==================================================================================================
+# ---- ConfigMap bersama: dipakai SEMUA service Go (envFrom) ----
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: supermart-config
+  namespace: supermart-k8s
+  labels:
+    part-of: supermart
+data:
+  APP_PORT: "3000"
+  APP_ENV: "production"
+  JWT_EXPIRY: "24h"
+  CORS_ORIGINS: "http://supermart.local,http://localhost:4200,http://127.0.0.1:4200,http://localhost:3000"
+  MYSQL_PORT: "3306"
+  REPLICA_INTERVAL_SECONDS: "3"
+  # East-West REST (replikasi data referensi) -> nama DNS ClusterIP Service
+  AUTH_URL: "http://auth-svc:3000"
+  CATALOG_URL: "http://catalog-svc:3000"
+  INVENTORY_URL: "http://inventory-svc:3000"
+  ORDER_URL: "http://order-svc:3000"
+  # East-West gRPC (order -> catalog) -> FQDN CoreDNS kluster
+  CATALOG_GRPC_ADDR: "catalog-svc.supermart-k8s.svc.cluster.local:50051"
+---
 
 #==================================================================================================
 # ANGGOTA 1 - IDENTITY   : auth-service, support-service, api-gateway (KrakenD), Ingress
 #==================================================================================================
-
-#==================================================================================================
-# ANGGOTA 2 - CATALOG    : catalog-service, promotion-service, RabbitMQ
-#==================================================================================================
-# ---- ConfigMap catalog-service (non-sensitif: lokasi & nama database) ----
+# ---- ConfigMap auth-service (non-sensitif: lokasi & nama database) ----
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: catalog-config
+  name: auth-config
   namespace: supermart-k8s
   labels:
-    app: catalog-service
+    app: auth-service
     part-of: supermart
 data:
-  MYSQL_HOST: "catalog-db-svc"
-  MYSQL_DATABASE: "catalog_db"
-  MYSQL_USER: "catalog_user"
+  MYSQL_HOST: "auth-db-svc"
+  MYSQL_DATABASE: "auth_db"
+  MYSQL_USER: "auth_user"
 ---
-# ---- ConfigMap skema awal catalog-db (dari services/catalog-service/db/schema.sql) ----
+# ---- ConfigMap skema awal auth-db (dari services/auth-service/db/schema.sql) ----
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: catalog-db-schema
+  name: auth-db-schema
   namespace: supermart-k8s
   labels:
-    app: catalog-db
+    app: auth-db
     part-of: supermart
 data:
   10-schema.sql: |
     -- File ini DIHASILKAN oleh scripts/split_db.py. Jangan diedit manual.
-    CREATE DATABASE IF NOT EXISTS `catalog_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    USE `catalog_db`;
+    CREATE DATABASE IF NOT EXISTS `auth_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    USE `auth_db`;
     SET FOREIGN_KEY_CHECKS = 0;
 
-    -- ===== Tabel milik catalog-service =====
-    CREATE TABLE IF NOT EXISTS `brands` (
+    -- ===== Tabel milik auth-service =====
+    CREATE TABLE IF NOT EXISTS `users` (
         `id` VARCHAR(36) PRIMARY KEY,
-        `brand_name` VARCHAR(100) NOT NULL UNIQUE,
-        `logo_url` VARCHAR(500) NULL,
-        `website_url` VARCHAR(255) NULL
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `categories` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `category_name` VARCHAR(100) NOT NULL,
-        `slug` VARCHAR(150) NOT NULL UNIQUE,
-        `icon_url` VARCHAR(500) NULL
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `category_hierarchies` (
-        `parent_category_id` VARCHAR(36) NOT NULL,
-        `child_category_id` VARCHAR(36) NOT NULL,
-        `depth_level` INT DEFAULT 1,
-        PRIMARY KEY (`parent_category_id`, `child_category_id`),
-        FOREIGN KEY (`parent_category_id`) REFERENCES `categories`(`id`) ON DELETE CASCADE,
-        FOREIGN KEY (`child_category_id`) REFERENCES `categories`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `products` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `sku` VARCHAR(64) NOT NULL UNIQUE,
-        `title` VARCHAR(255) NOT NULL,
-        `description` TEXT NULL,
-        `base_price` DECIMAL(15,2) NOT NULL,
-        `brand_id` VARCHAR(36) NULL,
-        `weight_gram` INT NOT NULL DEFAULT 0,
-        `is_published` TINYINT(1) DEFAULT 1,
+        `email` VARCHAR(255) NOT NULL UNIQUE,
+        `password_hash` VARCHAR(255) NOT NULL,
+        `full_name` VARCHAR(150) NOT NULL,
+        `phone_number` VARCHAR(30) NULL,
+        `is_active` TINYINT(1) DEFAULT 1,
         `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (`brand_id`) REFERENCES `brands`(`id`) ON DELETE SET NULL
+        `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB;
 
-    CREATE TABLE IF NOT EXISTS `product_translations` (
+    CREATE TABLE IF NOT EXISTS `user_profiles` (
         `id` VARCHAR(36) PRIMARY KEY,
-        `product_id` VARCHAR(36) NOT NULL,
-        `language_code` VARCHAR(10) NOT NULL,
-        `translated_title` VARCHAR(255) NOT NULL,
-        `translated_description` TEXT NULL,
-        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE
+        `user_id` VARCHAR(36) NOT NULL UNIQUE,
+        `gender` ENUM('MALE', 'FEMALE', 'OTHER') NULL,
+        `birth_date` DATE NULL,
+        `avatar_url` VARCHAR(500) NULL,
+        `bio` TEXT NULL,
+        FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
     ) ENGINE=InnoDB;
 
-    CREATE TABLE IF NOT EXISTS `product_categories` (
-        `product_id` VARCHAR(36) NOT NULL,
-        `category_id` VARCHAR(36) NOT NULL,
-        PRIMARY KEY (`product_id`, `category_id`),
-        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE,
-        FOREIGN KEY (`category_id`) REFERENCES `categories`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `product_attributes` (
+    CREATE TABLE IF NOT EXISTS `user_addresses` (
         `id` VARCHAR(36) PRIMARY KEY,
-        `attribute_name` VARCHAR(100) NOT NULL UNIQUE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `attribute_values` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `attribute_id` VARCHAR(36) NOT NULL,
-        `value_name` VARCHAR(100) NOT NULL,
-        FOREIGN KEY (`attribute_id`) REFERENCES `product_attributes`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `product_attribute_values` (
-        `product_id` VARCHAR(36) NOT NULL,
-        `attribute_value_id` VARCHAR(36) NOT NULL,
-        PRIMARY KEY (`product_id`, `attribute_value_id`),
-        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE,
-        FOREIGN KEY (`attribute_value_id`) REFERENCES `attribute_values`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `product_images` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `product_id` VARCHAR(36) NOT NULL,
-        `image_url` VARCHAR(500) NOT NULL,
-        `is_primary` TINYINT(1) DEFAULT 0,
-        `display_order` INT DEFAULT 0,
-        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `product_variants` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `product_id` VARCHAR(36) NOT NULL,
-        `variant_sku` VARCHAR(64) NOT NULL UNIQUE,
-        `additional_price` DECIMAL(15,2) DEFAULT 0.00,
-        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `product_variant_options` (
-        `variant_id` VARCHAR(36) NOT NULL,
-        `attribute_value_id` VARCHAR(36) NOT NULL,
-        PRIMARY KEY (`variant_id`, `attribute_value_id`),
-        FOREIGN KEY (`variant_id`) REFERENCES `product_variants`(`id`) ON DELETE CASCADE,
-        FOREIGN KEY (`attribute_value_id`) REFERENCES `attribute_values`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `tags` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `tag_name` VARCHAR(50) NOT NULL UNIQUE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `product_tags` (
-        `product_id` VARCHAR(36) NOT NULL,
-        `tag_id` VARCHAR(36) NOT NULL,
-        PRIMARY KEY (`product_id`, `tag_id`),
-        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE,
-        FOREIGN KEY (`tag_id`) REFERENCES `tags`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `product_barcodes` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `product_id` VARCHAR(36) NOT NULL,
-        `barcode_number` VARCHAR(100) NOT NULL UNIQUE,
-        `barcode_type` VARCHAR(30) DEFAULT 'EAN-13',
-        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `product_reviews` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `product_id` VARCHAR(36) NOT NULL,
         `user_id` VARCHAR(36) NOT NULL,
-        `rating` TINYINT NOT NULL CHECK (`rating` BETWEEN 1 AND 5),
-        `review_text` TEXT NULL,
+        `address_label` VARCHAR(50) NOT NULL,
+        `recipient_name` VARCHAR(150) NOT NULL,
+        `phone_number` VARCHAR(30) NOT NULL,
+        `street_address` TEXT NOT NULL,
+        `city` VARCHAR(100) NOT NULL,
+        `province` VARCHAR(100) NOT NULL,
+        `postal_code` VARCHAR(20) NOT NULL,
+        `latitude` DECIMAL(10, 8) NULL,
+        `longitude` DECIMAL(11, 8) NULL,
+        `is_primary` TINYINT(1) DEFAULT 0,
+        FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `user_kyc_documents` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `user_id` VARCHAR(36) NOT NULL,
+        `id_card_number` VARCHAR(50) NOT NULL,
+        `id_card_image_url` VARCHAR(500) NOT NULL,
+        `selfie_image_url` VARCHAR(500) NOT NULL,
+        `verification_status` ENUM('PENDING', 'VERIFIED', 'REJECTED') DEFAULT 'PENDING',
+        `verified_at` DATETIME NULL,
+        FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `roles` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `role_name` VARCHAR(50) NOT NULL UNIQUE,
+        `description` VARCHAR(255) NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `permissions` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `permission_key` VARCHAR(100) NOT NULL UNIQUE,
+        `description` VARCHAR(255) NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `role_permissions` (
+        `role_id` VARCHAR(36) NOT NULL,
+        `permission_id` VARCHAR(36) NOT NULL,
+        PRIMARY KEY (`role_id`, `permission_id`),
+        FOREIGN KEY (`role_id`) REFERENCES `roles`(`id`) ON DELETE CASCADE,
+        FOREIGN KEY (`permission_id`) REFERENCES `permissions`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `user_roles` (
+        `user_id` VARCHAR(36) NOT NULL,
+        `role_id` VARCHAR(36) NOT NULL,
+        PRIMARY KEY (`user_id`, `role_id`),
+        FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE,
+        FOREIGN KEY (`role_id`) REFERENCES `roles`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `auth_tokens` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `user_id` VARCHAR(36) NOT NULL,
+        `token_value` VARCHAR(500) NOT NULL UNIQUE,
+        `token_type` ENUM('ACCESS', 'REFRESH') NOT NULL,
+        `expires_at` DATETIME NOT NULL,
+        FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `login_histories` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `user_id` VARCHAR(36) NOT NULL,
+        `ip_address` VARCHAR(45) NOT NULL,
+        `user_agent` TEXT NULL,
+        `login_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `password_resets` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `user_id` VARCHAR(36) NOT NULL,
+        `reset_token` VARCHAR(255) NOT NULL UNIQUE,
+        `is_used` TINYINT(1) DEFAULT 0,
+        `expires_at` DATETIME NOT NULL,
+        FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `two_factor_auths` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `user_id` VARCHAR(36) NOT NULL UNIQUE,
+        `secret_key` VARCHAR(255) NOT NULL,
+        `is_enabled` TINYINT(1) DEFAULT 0,
+        FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    -- ===== Tabel pendukung event (idempotensi + outbox) =====
+    CREATE TABLE IF NOT EXISTS `processed_events` (
+        `consumer_name` VARCHAR(100) NOT NULL,
+        `event_id`      VARCHAR(36)  NOT NULL,
+        `event_type`    VARCHAR(100) NOT NULL,
+        `processed_at`  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`consumer_name`, `event_id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `outbox_events` (
+        `id`             VARCHAR(36)  PRIMARY KEY,
+        `aggregate_type` VARCHAR(50)  NOT NULL,
+        `aggregate_id`   VARCHAR(36)  NOT NULL,
+        `event_type`     VARCHAR(100) NOT NULL,
+        `routing_key`    VARCHAR(255) NOT NULL,
+        `payload`        JSON         NOT NULL,
+        `created_at`     DATETIME(3)  DEFAULT CURRENT_TIMESTAMP(3),
+        `published_at`   DATETIME(3)  NULL,
+        INDEX `idx_outbox_unpublished` (`published_at`, `created_at`)
+    ) ENGINE=InnoDB;
+
+    -- ===== Data awal (seed) =====
+    INSERT INTO `roles` (`id`, `role_name`, `description`) VALUES
+    ('r0000001-0000-0000-0000-000000000001', 'SUPER_ADMIN', 'Akses penuh ke seluruh sistem operasional'),
+    ('r0000001-0000-0000-0000-000000000002', 'WAREHOUSE_STAFF', 'Operator stok dan pemrosesan barang di gudang'),
+    ('r0000001-0000-0000-0000-000000000003', 'CUSTOMER', 'Pelanggan retail umum'),
+    ('r0000001-0000-0000-0000-000000000004', 'COURIER', 'Pengemudi logistik dan kurir pengiriman'),
+    ('r0000001-0000-0000-0000-000000000005', 'CS_AGENT', 'Layanan pelanggan dan resolusi tiket kendala');
+    INSERT INTO `permissions` (`id`, `permission_key`, `description`) VALUES
+    ('pm000001-0000-0000-0000-000000000001', 'users.manage', 'Kelola data pengguna dan perizinan'),
+    ('pm000001-0000-0000-0000-000000000002', 'catalog.manage', 'Kelola produk, kategori, dan brand'),
+    ('pm000001-0000-0000-0000-000000000003', 'inventory.manage', 'Kelola stok dan mutasi gudang'),
+    ('pm000001-0000-0000-0000-000000000004', 'orders.manage', 'Kelola dan perbarui status pesanan'),
+    ('pm000001-0000-0000-0000-000000000005', 'payments.manage', 'Kelola tagihan, faktur, dan verifikasi refund'),
+    ('pm000001-0000-0000-0000-000000000006', 'promotions.manage', 'Kelola program promosi, diskon, dan voucher'),
+    ('pm000001-0000-0000-0000-000000000007', 'logistics.manage', 'Kelola armada pengiriman, kurir, dan rute'),
+    ('pm000001-0000-0000-0000-000000000008', 'procurement.manage', 'Kelola purchase order pemasok dan penerimaan GRN'),
+    ('pm000001-0000-0000-0000-000000000009', 'support.manage', 'Tangani tiket keluhan pelanggan dan FAQ');
+    INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES
+    ('r0000001-0000-0000-0000-000000000001', 'pm000001-0000-0000-0000-000000000001'),
+    ('r0000001-0000-0000-0000-000000000001', 'pm000001-0000-0000-0000-000000000002'),
+    ('r0000001-0000-0000-0000-000000000001', 'pm000001-0000-0000-0000-000000000003'),
+    ('r0000001-0000-0000-0000-000000000001', 'pm000001-0000-0000-0000-000000000004'),
+    ('r0000001-0000-0000-0000-000000000001', 'pm000001-0000-0000-0000-000000000005'),
+    ('r0000001-0000-0000-0000-000000000001', 'pm000001-0000-0000-0000-000000000006'),
+    ('r0000001-0000-0000-0000-000000000001', 'pm000001-0000-0000-0000-000000000007'),
+    ('r0000001-0000-0000-0000-000000000001', 'pm000001-0000-0000-0000-000000000008'),
+    ('r0000001-0000-0000-0000-000000000001', 'pm000001-0000-0000-0000-000000000009'),
+    ('r0000001-0000-0000-0000-000000000002', 'pm000001-0000-0000-0000-000000000003'),
+    ('r0000001-0000-0000-0000-000000000002', 'pm000001-0000-0000-0000-000000000008'),
+    ('r0000001-0000-0000-0000-000000000004', 'pm000001-0000-0000-0000-000000000007'),
+    ('r0000001-0000-0000-0000-000000000005', 'pm000001-0000-0000-0000-000000000009');
+    INSERT INTO `users` (`id`, `email`, `password_hash`, `full_name`, `phone_number`, `is_active`) VALUES
+    ('u0000001-0000-0000-0000-000000000001', 'admin@nusantara.co.id', '$2a$10$UwQm.bwc/69L3mHOIx89VOgaeQhi9cJQvtTm.Y5/AbW2P7NRqgfBC', 'Budi Hartono (Admin)', '081122334455', 1),
+    ('u0000001-0000-0000-0000-000000000002', 'gudang.jakarta@nusantara.co.id', '$2a$10$UwQm.bwc/69L3mHOIx89VOgaeQhi9cJQvtTm.Y5/AbW2P7NRqgfBC', 'Siti Rahma (Staff Gudang JKT)', '081299887766', 1),
+    ('u0000001-0000-0000-0000-000000000003', 'wayan.putra@gmail.com', '$2a$10$UwQm.bwc/69L3mHOIx89VOgaeQhi9cJQvtTm.Y5/AbW2P7NRqgfBC', 'I Wayan Putra Adnyana', '081338001122', 1),
+    ('u0000001-0000-0000-0000-000000000004', 'dewi.lestari@yahoo.com', '$2a$10$UwQm.bwc/69L3mHOIx89VOgaeQhi9cJQvtTm.Y5/AbW2P7NRqgfBC', 'Ni Made Dewi Lestari', '081999112233', 1),
+    ('u0000001-0000-0000-0000-000000000005', 'gudang.denpasar@nusantara.co.id', '$2a$10$UwQm.bwc/69L3mHOIx89VOgaeQhi9cJQvtTm.Y5/AbW2P7NRqgfBC', 'Made Suartana (Staff Gudang DPS)', '081338776655', 1),
+    ('u0000001-0000-0000-0000-000000000006', 'kurir.anto@nusantara.co.id', '$2a$10$UwQm.bwc/69L3mHOIx89VOgaeQhi9cJQvtTm.Y5/AbW2P7NRqgfBC', 'Anto Pratama (Kurir Express)', '081888223344', 1),
+    ('u0000001-0000-0000-0000-000000000007', 'cs.agent@nusantara.co.id', '$2a$10$UwQm.bwc/69L3mHOIx89VOgaeQhi9cJQvtTm.Y5/AbW2P7NRqgfBC', 'Rini Indah (CS Support Specialist)', '081777334455', 1),
+    ('u0000001-0000-0000-0000-000000000008', 'budi.santoso@gmail.com', '$2a$10$UwQm.bwc/69L3mHOIx89VOgaeQhi9cJQvtTm.Y5/AbW2P7NRqgfBC', 'Budi Santoso (Customer)', '081234567890', 1);
+    INSERT INTO `user_roles` (`user_id`, `role_id`) VALUES
+    ('u0000001-0000-0000-0000-000000000001', 'r0000001-0000-0000-0000-000000000001'),
+    ('u0000001-0000-0000-0000-000000000002', 'r0000001-0000-0000-0000-000000000002'),
+    ('u0000001-0000-0000-0000-000000000003', 'r0000001-0000-0000-0000-000000000003'),
+    ('u0000001-0000-0000-0000-000000000004', 'r0000001-0000-0000-0000-000000000003'),
+    ('u0000001-0000-0000-0000-000000000005', 'r0000001-0000-0000-0000-000000000002'),
+    ('u0000001-0000-0000-0000-000000000006', 'r0000001-0000-0000-0000-000000000004'),
+    ('u0000001-0000-0000-0000-000000000007', 'r0000001-0000-0000-0000-000000000005'),
+    ('u0000001-0000-0000-0000-000000000008', 'r0000001-0000-0000-0000-000000000003');
+    INSERT INTO `user_profiles` (`id`, `user_id`, `gender`, `birth_date`, `avatar_url`, `bio`) VALUES
+    ('prof0001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000001', 'MALE', '1985-05-12', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200', 'Super Administrator Sistem PT Nusantara SuperMart'),
+    ('prof0001-0000-0000-0000-000000000002', 'u0000001-0000-0000-0000-000000000002', 'FEMALE', '1992-08-20', 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200', 'Warehouse Lead Cengkareng DC'),
+    ('prof0001-0000-0000-0000-000000000003', 'u0000001-0000-0000-0000-000000000003', 'MALE', '1995-11-04', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200', 'Loyal SuperMart member from Denpasar'),
+    ('prof0001-0000-0000-0000-000000000004', 'u0000001-0000-0000-0000-000000000004', 'FEMALE', '1998-03-15', 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200', 'Tech enthusiast and coffee lover from Jakarta');
+    INSERT INTO `user_addresses` (`id`, `user_id`, `address_label`, `recipient_name`, `phone_number`, `street_address`, `city`, `province`, `postal_code`, `latitude`, `longitude`, `is_primary`) VALUES
+    ('a0000001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000003', 'Rumah Denpasar', 'Wayan Putra', '081338001122', 'Jl. Hayam Wuruk No. 88, Tanjung Bungkak', 'Denpasar', 'Bali', '80239', -8.6539, 115.2341, 1),
+    ('a0000001-0000-0000-0000-000000000002', 'u0000001-0000-0000-0000-000000000003', 'Kantor Renon', 'Wayan Putra (Office)', '081338001122', 'Jl. Raya Puputan No. 12, Renon', 'Denpasar', 'Bali', '80234', -8.6705, 115.2335, 0),
+    ('a0000001-0000-0000-0000-000000000003', 'u0000001-0000-0000-0000-000000000004', 'Apartemen Sudirman', 'Dewi Lestari', '081999112233', 'Jl. Jend. Sudirman Kav. 45, Tower A Lt. 12', 'Jakarta Selatan', 'DKI Jakarta', '12190', -6.2154, 106.8185, 1),
+    ('a0000001-0000-0000-0000-000000000004', 'u0000001-0000-0000-0000-000000000008', 'Rumah Bandung', 'Budi Santoso', '081234567890', 'Jl. Dago No. 150, Coblong', 'Bandung', 'Jawa Barat', '40135', -6.8856, 107.6133, 1);
+    INSERT INTO `user_kyc_documents` (`id`, `user_id`, `id_card_number`, `id_card_image_url`, `selfie_image_url`, `verification_status`, `verified_at`) VALUES
+    ('kyc00001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000003', '5171010411950001', 'https://cdn.nusantara.com/kyc/ktp_wayan.jpg', 'https://cdn.nusantara.com/kyc/selfie_wayan.jpg', 'VERIFIED', '2026-08-15 10:00:00'),
+    ('kyc00001-0000-0000-0000-000000000002', 'u0000001-0000-0000-0000-000000000004', '3174025503980002', 'https://cdn.nusantara.com/kyc/ktp_dewi.jpg', 'https://cdn.nusantara.com/kyc/selfie_dewi.jpg', 'VERIFIED', '2026-08-20 14:30:00');
+
+    SET FOREIGN_KEY_CHECKS = 1;
+---
+# ---- ConfigMap support-service (non-sensitif: lokasi & nama database) ----
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: support-config
+  namespace: supermart-k8s
+  labels:
+    app: support-service
+    part-of: supermart
+data:
+  MYSQL_HOST: "support-db-svc"
+  MYSQL_DATABASE: "support_db"
+  MYSQL_USER: "support_user"
+---
+# ---- ConfigMap skema awal support-db (dari services/support-service/db/schema.sql) ----
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: support-db-schema
+  namespace: supermart-k8s
+  labels:
+    app: support-db
+    part-of: supermart
+data:
+  10-schema.sql: |
+    -- File ini DIHASILKAN oleh scripts/split_db.py. Jangan diedit manual.
+    CREATE DATABASE IF NOT EXISTS `support_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    USE `support_db`;
+    SET FOREIGN_KEY_CHECKS = 0;
+
+    -- ===== Tabel milik support-service =====
+    CREATE TABLE IF NOT EXISTS `ticket_categories` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `category_name` VARCHAR(100) NOT NULL UNIQUE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `ticket_sla_configs` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `category_id` VARCHAR(36) NOT NULL,
+        `max_response_hours` INT NOT NULL,
+        `max_resolution_hours` INT NOT NULL,
+        FOREIGN KEY (`category_id`) REFERENCES `ticket_categories`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `customer_tickets` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `ticket_code` VARCHAR(64) NOT NULL UNIQUE,
+        `customer_id` VARCHAR(36) NOT NULL,
+        `order_id` VARCHAR(36) NULL,
+        `category_id` VARCHAR(36) NOT NULL,
+        `subject` VARCHAR(255) NOT NULL,
+        `priority` ENUM('LOW', 'MEDIUM', 'HIGH', 'URGENT') DEFAULT 'MEDIUM',
+        `status` ENUM('OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED') DEFAULT 'OPEN',
         `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE
+        FOREIGN KEY (`category_id`) REFERENCES `ticket_categories`(`id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `ticket_messages` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `ticket_id` VARCHAR(36) NOT NULL,
+        `sender_user_id` VARCHAR(36) NOT NULL,
+        `message_body` TEXT NOT NULL,
+        `sent_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`ticket_id`) REFERENCES `customer_tickets`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `ticket_attachments` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `ticket_message_id` VARCHAR(36) NOT NULL,
+        `attachment_url` VARCHAR(500) NOT NULL,
+        FOREIGN KEY (`ticket_message_id`) REFERENCES `ticket_messages`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `ticket_assignments` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `ticket_id` VARCHAR(36) NOT NULL,
+        `assigned_agent_id` VARCHAR(36) NOT NULL,
+        `assigned_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`ticket_id`) REFERENCES `customer_tickets`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `ticket_ratings` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `ticket_id` VARCHAR(36) NOT NULL UNIQUE,
+        `satisfaction_score` TINYINT NOT NULL CHECK (`satisfaction_score` BETWEEN 1 AND 5),
+        `feedback` TEXT NULL,
+        FOREIGN KEY (`ticket_id`) REFERENCES `customer_tickets`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `disputes` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `dispute_number` VARCHAR(64) NOT NULL UNIQUE,
+        `order_id` VARCHAR(36) NOT NULL,
+        `claim_amount` DECIMAL(15,2) NOT NULL,
+        `status` ENUM('OPEN', 'ARBITRATION', 'RESOLVED') DEFAULT 'OPEN'
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `dispute_evidences` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `dispute_id` VARCHAR(36) NOT NULL,
+        `evidence_type` VARCHAR(50) NOT NULL,
+        `evidence_url` VARCHAR(500) NOT NULL,
+        FOREIGN KEY (`dispute_id`) REFERENCES `disputes`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `faq_articles` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `category_id` VARCHAR(36) NOT NULL,
+        `question` TEXT NOT NULL,
+        `answer` TEXT NOT NULL,
+        `is_published` TINYINT(1) DEFAULT 1,
+        FOREIGN KEY (`category_id`) REFERENCES `ticket_categories`(`id`) ON DELETE CASCADE
     ) ENGINE=InnoDB;
 
     -- ===== Replika baca-saja (disinkronkan dari service pemilik, JANGAN ditulis oleh service ini) =====
@@ -180,260 +381,33 @@ data:
         `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB;
 
-    -- ===== Tabel pendukung event (idempotensi + outbox) =====
-    CREATE TABLE IF NOT EXISTS `processed_events` (
-        `consumer_name` VARCHAR(100) NOT NULL,
-        `event_id`      VARCHAR(36)  NOT NULL,
-        `event_type`    VARCHAR(100) NOT NULL,
-        `processed_at`  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (`consumer_name`, `event_id`)
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `outbox_events` (
-        `id`             VARCHAR(36)  PRIMARY KEY,
-        `aggregate_type` VARCHAR(50)  NOT NULL,
-        `aggregate_id`   VARCHAR(36)  NOT NULL,
-        `event_type`     VARCHAR(100) NOT NULL,
-        `routing_key`    VARCHAR(255) NOT NULL,
-        `payload`        JSON         NOT NULL,
-        `created_at`     DATETIME(3)  DEFAULT CURRENT_TIMESTAMP(3),
-        `published_at`   DATETIME(3)  NULL,
-        INDEX `idx_outbox_unpublished` (`published_at`, `created_at`)
-    ) ENGINE=InnoDB;
-
-    -- ===== Data awal (seed) =====
-    INSERT INTO `brands` (`id`, `brand_name`, `logo_url`, `website_url`) VALUES
-    ('b0000001-0000-0000-0000-000000000001', 'Indofood Agro', 'https://cdn.nusantara.com/brands/indofood.png', 'https://indofood.com'),
-    ('b0000001-0000-0000-0000-000000000002', 'Kintamani Coffee Roastery', 'https://cdn.nusantara.com/brands/kintamani.png', 'https://kintamanicoffee.id'),
-    ('b0000001-0000-0000-0000-000000000003', 'Logitech Indonesia', 'https://cdn.nusantara.com/brands/logitech.png', 'https://logitech.com'),
-    ('b0000001-0000-0000-0000-000000000004', 'Nutrilon Royal', 'https://cdn.nusantara.com/brands/nutrilon.png', 'https://nutriclub.co.id'),
-    ('b0000001-0000-0000-0000-000000000005', 'Unilever Fresh Mart', 'https://cdn.nusantara.com/brands/unilever.png', 'https://unilever.co.id'),
-    ('b0000001-0000-0000-0000-000000000006', 'Samsung Electronics ID', 'https://cdn.nusantara.com/brands/samsung.png', 'https://samsung.com/id');
-    INSERT INTO `categories` (`id`, `category_name`, `slug`, `icon_url`) VALUES
-    ('c0000001-0000-0000-0000-000000000001', 'Bahan Pokok & Sembako', 'bahan-pokok-sembako', 'https://cdn.nusantara.com/cat/sembako.png'),
-    ('c0000001-0000-0000-0000-000000000002', 'Kopi & Minuman Organik', 'kopi-minuman-organik', 'https://cdn.nusantara.com/cat/beverage.png'),
-    ('c0000001-0000-0000-0000-000000000003', 'Aksesoris Komputer & Gadget', 'aksesoris-komputer', 'https://cdn.nusantara.com/cat/computer.png'),
-    ('c0000001-0000-0000-0000-000000000004', 'Ibu & Bayi', 'ibu-dan-bayi', 'https://cdn.nusantara.com/cat/baby.png'),
-    ('c0000001-0000-0000-0000-000000000005', 'Perawatan Rumah & Dapur', 'perawatan-rumah', 'https://cdn.nusantara.com/cat/home.png'),
-    ('c0000001-0000-0000-0000-000000000006', 'Elektronik & Smart Home', 'elektronik-smart-home', 'https://cdn.nusantara.com/cat/electronics.png'),
-    ('c0000001-0000-0000-0000-000000000007', 'Beras & Padi Pilihan', 'beras-dan-padi', 'https://cdn.nusantara.com/cat/rice.png'),
-    ('c0000001-0000-0000-0000-000000000008', 'Kopi Spesialti Nusantara', 'kopi-spesialti', 'https://cdn.nusantara.com/cat/coffee.png');
-    INSERT INTO `category_hierarchies` (`parent_category_id`, `child_category_id`, `depth_level`) VALUES
-    ('c0000001-0000-0000-0000-000000000001', 'c0000001-0000-0000-0000-000000000007', 1),
-    ('c0000001-0000-0000-0000-000000000002', 'c0000001-0000-0000-0000-000000000008', 1);
-    INSERT INTO `products` (`id`, `sku`, `title`, `description`, `base_price`, `brand_id`, `weight_gram`, `is_published`) VALUES
-    ('p0000001-0000-0000-0000-000000000001', 'SEM-BMS-005', 'Beras Merah Organik Tabanan 5 Kg', 'Beras merah kualitas premium asli Tabanan Bali, kaya serat dan indeks glikemik rendah.', 95000.00, 'b0000001-0000-0000-0000-000000000001', 5000, 1),
-    ('p0000001-0000-0000-0000-000000000002', 'BEV-KNT-250', 'Biji Kopi Arabika Kintamani Honey Process 250g', 'Single origin Kintamani roast medium-to-dark dengan tasting notes citrus dan caramel.', 68000.00, 'b0000001-0000-0000-0000-000000000002', 250, 1),
-    ('p0000001-0000-0000-0000-000000000003', 'ACC-LOG-M22', 'Logitech M220 Silent Wireless Mouse', 'Mouse nirkabel hening 2.4 GHz dengan baterai tahan hingga 18 bulan.', 179000.00, 'b0000001-0000-0000-0000-000000000003', 150, 1),
-    ('p0000001-0000-0000-0000-000000000004', 'ACC-LOG-K38', 'Logitech K380 Multi-Device Bluetooth Keyboard', 'Keyboard bluetooth minimalis untuk Windows, Mac, Chrome OS, Android, dan iOS.', 459000.00, 'b0000001-0000-0000-0000-000000000003', 420, 1),
-    ('p0000001-0000-0000-0000-000000000005', 'SEM-MNG-002', 'Minyak Goreng Sawit Murni 2 Liter', 'Minyak kelapa sawit higienis dua kali penyaringan kaya vitamin A & E.', 34000.00, 'b0000001-0000-0000-0000-000000000001', 2000, 1),
-    ('p0000001-0000-0000-0000-000000000006', 'SEM-GLP-001', 'Gula Pasir Tebu Premium 1 Kg', 'Gula pasir kristal putih murni dari tebu pilihan Indonesia.', 17500.00, 'b0000001-0000-0000-0000-000000000001', 1000, 1),
-    ('p0000001-0000-0000-0000-000000000007', 'BEV-KNT-100', 'Bubuk Kopi Kintamani Drip Bag (Isi 10 Sachet)', 'Kopi arabika celup praktis kualitas specialty siap seduh kapan saja.', 55000.00, 'b0000001-0000-0000-0000-000000000002', 120, 1),
-    ('p0000001-0000-0000-0000-000000000008', 'ELC-SAM-A15', 'Samsung Galaxy A15 8/128GB LTE Blue', 'Smartphone layar 6.5 inci FHD+ Super AMOLED 90Hz, kamera 50MP triple.', 2499000.00, 'b0000001-0000-0000-0000-000000000006', 450, 1),
-    ('p0000001-0000-0000-0000-000000000009', 'HOM-RIN-100', 'Rinso Molto Deterjen Cair Japanese Peach 1.8L', 'Deterjen konsentrat anti noda dengan keharuman tahan lama 21 hari.', 42000.00, 'b0000001-0000-0000-0000-000000000005', 1800, 1),
-    ('p0000001-0000-0000-0000-000000000010', 'BAB-NUT-800', 'Nutrilon Royal 3 Vanila Tin 800g', 'Susu pertumbuhan formula Acti-Duobio+ untuk anak usia 1-3 tahun.', 215000.00, 'b0000001-0000-0000-0000-000000000004', 800, 1),
-    ('p0000001-0000-0000-0000-000000000011', 'ACC-LOG-C92', 'Logitech C920 HD Pro Webcam', 'Full HD 1080p webcam dengan dual stereo microphone untuk video conference.', 1150000.00, 'b0000001-0000-0000-0000-000000000003', 300, 1),
-    ('p0000001-0000-0000-0000-000000000012', 'HOM-SUN-750', 'Sunlight Jeruk Nipis 100 Pencuci Piring 750ml', 'Cairan pencuci piring ekstrak jeruk nipis asli membersihkan lemak 10x lebih cepat.', 16000.00, 'b0000001-0000-0000-0000-000000000005', 750, 1);
-    INSERT INTO `product_categories` (`product_id`, `category_id`) VALUES
-    ('p0000001-0000-0000-0000-000000000001', 'c0000001-0000-0000-0000-000000000001'),
-    ('p0000001-0000-0000-0000-000000000001', 'c0000001-0000-0000-0000-000000000007'),
-    ('p0000001-0000-0000-0000-000000000002', 'c0000001-0000-0000-0000-000000000002'),
-    ('p0000001-0000-0000-0000-000000000002', 'c0000001-0000-0000-0000-000000000008'),
-    ('p0000001-0000-0000-0000-000000000003', 'c0000001-0000-0000-0000-000000000003'),
-    ('p0000001-0000-0000-0000-000000000004', 'c0000001-0000-0000-0000-000000000003'),
-    ('p0000001-0000-0000-0000-000000000005', 'c0000001-0000-0000-0000-000000000001'),
-    ('p0000001-0000-0000-0000-000000000006', 'c0000001-0000-0000-0000-000000000001'),
-    ('p0000001-0000-0000-0000-000000000007', 'c0000001-0000-0000-0000-000000000002'),
-    ('p0000001-0000-0000-0000-000000000008', 'c0000001-0000-0000-0000-000000000006'),
-    ('p0000001-0000-0000-0000-000000000009', 'c0000001-0000-0000-0000-000000000005'),
-    ('p0000001-0000-0000-0000-000000000010', 'c0000001-0000-0000-0000-000000000004'),
-    ('p0000001-0000-0000-0000-000000000011', 'c0000001-0000-0000-0000-000000000003'),
-    ('p0000001-0000-0000-0000-000000000012', 'c0000001-0000-0000-0000-000000000005');
-    INSERT INTO `product_images` (`id`, `product_id`, `image_url`, `is_primary`, `display_order`) VALUES
-    ('img00001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000001', 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=500', 1, 1),
-    ('img00001-0000-0000-0000-000000000002', 'p0000001-0000-0000-0000-000000000002', 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=500', 1, 1),
-    ('img00001-0000-0000-0000-000000000003', 'p0000001-0000-0000-0000-000000000003', 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=500', 1, 1),
-    ('img00001-0000-0000-0000-000000000004', 'p0000001-0000-0000-0000-000000000004', 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500', 1, 1),
-    ('img00001-0000-0000-0000-000000000005', 'p0000001-0000-0000-0000-000000000008', 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=500', 1, 1);
-    INSERT INTO `product_variants` (`id`, `product_id`, `variant_sku`, `additional_price`) VALUES
-    ('var00001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000003', 'ACC-LOG-M22-BLK', 0.00),
-    ('var00001-0000-0000-0000-000000000002', 'p0000001-0000-0000-0000-000000000003', 'ACC-LOG-M22-RED', 5000.00),
-    ('var00001-0000-0000-0000-000000000003', 'p0000001-0000-0000-0000-000000000004', 'ACC-LOG-K38-OFFW', 15000.00);
-    INSERT INTO `product_barcodes` (`id`, `product_id`, `barcode_number`, `barcode_type`) VALUES
-    ('bar00001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000001', '8991234567011', 'EAN-13'),
-    ('bar00001-0000-0000-0000-000000000002', 'p0000001-0000-0000-0000-000000000002', '8991234567028', 'EAN-13'),
-    ('bar00001-0000-0000-0000-000000000003', 'p0000001-0000-0000-0000-000000000003', '097855123456', 'UPC-A'),
-    ('bar00001-0000-0000-0000-000000000004', 'p0000001-0000-0000-0000-000000000004', '097855654321', 'UPC-A');
-    INSERT INTO `product_reviews` (`id`, `product_id`, `user_id`, `rating`, `review_text`) VALUES
-    ('rev00001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000003', 5, 'Beras merah wangi dan pulen sekali, cocok untuk program diet sehat keluarga.'),
-    ('rev00001-0000-0000-0000-000000000002', 'p0000001-0000-0000-0000-000000000002', 'u0000001-0000-0000-0000-000000000004', 5, 'Aroma citrus kopi Kintamani terasa sangat khas saat diseduh V60 pagi hari.'),
-    ('rev00001-0000-0000-0000-000000000003', 'p0000001-0000-0000-0000-000000000003', 'u0000001-0000-0000-0000-000000000003', 4, 'Klik mouse benar-benar senyap, nyaman digunakan di kafe.');
-
-    SET FOREIGN_KEY_CHECKS = 1;
----
-# ---- ConfigMap promotion-service (non-sensitif: lokasi & nama database) ----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: promotion-config
-  namespace: supermart-k8s
-  labels:
-    app: promotion-service
-    part-of: supermart
-data:
-  MYSQL_HOST: "promotion-db-svc"
-  MYSQL_DATABASE: "promotion_db"
-  MYSQL_USER: "promotion_user"
----
-# ---- ConfigMap skema awal promotion-db (dari services/promotion-service/db/schema.sql) ----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: promotion-db-schema
-  namespace: supermart-k8s
-  labels:
-    app: promotion-db
-    part-of: supermart
-data:
-  10-schema.sql: |
-    -- File ini DIHASILKAN oleh scripts/split_db.py. Jangan diedit manual.
-    CREATE DATABASE IF NOT EXISTS `promotion_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    USE `promotion_db`;
-    SET FOREIGN_KEY_CHECKS = 0;
-
-    -- ===== Tabel milik promotion-service =====
-    CREATE TABLE IF NOT EXISTS `promotions` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `promo_code` VARCHAR(50) NOT NULL UNIQUE,
-        `promo_name` VARCHAR(150) NOT NULL,
-        `start_date` DATETIME NOT NULL,
-        `end_date` DATETIME NOT NULL,
-        `is_active` TINYINT(1) DEFAULT 1
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `promotion_rules` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `promotion_id` VARCHAR(36) NOT NULL,
-        `min_purchase_amount` DECIMAL(15,2) DEFAULT 0.00,
-        `discount_percentage` DECIMAL(5,2) DEFAULT 0.00,
-        `max_discount_cap` DECIMAL(15,2) NULL,
-        FOREIGN KEY (`promotion_id`) REFERENCES `promotions`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `discount_tiers` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `promotion_id` VARCHAR(36) NOT NULL,
-        `tier_level` INT NOT NULL,
-        `tier_discount_percent` DECIMAL(5,2) NOT NULL,
-        FOREIGN KEY (`promotion_id`) REFERENCES `promotions`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `vouchers` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `voucher_code` VARCHAR(50) NOT NULL UNIQUE,
-        `voucher_value` DECIMAL(15,2) NOT NULL,
-        `quota_limit` INT NOT NULL DEFAULT 100,
-        `quota_used` INT NOT NULL DEFAULT 0,
-        `expires_at` DATETIME NOT NULL
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `voucher_usages` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `voucher_id` VARCHAR(36) NOT NULL,
+    CREATE TABLE IF NOT EXISTS `user_roles` (
         `user_id` VARCHAR(36) NOT NULL,
-        `order_id` VARCHAR(36) NOT NULL,
-        `used_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (`voucher_id`) REFERENCES `vouchers`(`id`)
+        `role_id` VARCHAR(36) NOT NULL,
+        PRIMARY KEY (`user_id`, `role_id`)
     ) ENGINE=InnoDB;
 
-    CREATE TABLE IF NOT EXISTS `voucher_customer_eligibilities` (
-        `voucher_id` VARCHAR(36) NOT NULL,
-        `user_id` VARCHAR(36) NOT NULL,
-        PRIMARY KEY (`voucher_id`, `user_id`),
-        FOREIGN KEY (`voucher_id`) REFERENCES `vouchers`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `coupons` (
+    CREATE TABLE IF NOT EXISTS `roles` (
         `id` VARCHAR(36) PRIMARY KEY,
-        `coupon_serial` VARCHAR(64) NOT NULL UNIQUE,
-        `is_redeemed` TINYINT(1) DEFAULT 0
+        `role_name` VARCHAR(50) NOT NULL UNIQUE,
+        `description` VARCHAR(255) NULL
     ) ENGINE=InnoDB;
 
-    CREATE TABLE IF NOT EXISTS `bundle_packages` (
+    CREATE TABLE IF NOT EXISTS `orders` (
         `id` VARCHAR(36) PRIMARY KEY,
-        `package_name` VARCHAR(150) NOT NULL,
-        `package_price` DECIMAL(15,2) NOT NULL
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `bundle_items` (
-        `bundle_id` VARCHAR(36) NOT NULL,
-        `product_id` VARCHAR(36) NOT NULL,
-        `quantity` INT NOT NULL DEFAULT 1,
-        PRIMARY KEY (`bundle_id`, `product_id`),
-        FOREIGN KEY (`bundle_id`) REFERENCES `bundle_packages`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `loyalty_points` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `user_id` VARCHAR(36) NOT NULL UNIQUE,
-        `current_points` INT DEFAULT 0
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `point_transactions` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `loyalty_point_id` VARCHAR(36) NOT NULL,
-        `points` INT NOT NULL,
-        `point_type` ENUM('EARNED', 'REDEEMED') NOT NULL,
-        `reference_order_id` VARCHAR(36) NULL,
-        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (`loyalty_point_id`) REFERENCES `loyalty_points`(`id`) ON DELETE CASCADE
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `point_redemptions` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `user_id` VARCHAR(36) NOT NULL,
-        `reward_name` VARCHAR(150) NOT NULL,
-        `points_deducted` INT NOT NULL,
-        `redeemed_at` DATETIME DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `cashback_programs` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `program_name` VARCHAR(150) NOT NULL,
-        `cashback_percentage` DECIMAL(5,2) NOT NULL,
-        `max_cashback_amount` DECIMAL(15,2) NOT NULL
-    ) ENGINE=InnoDB;
-
-    CREATE TABLE IF NOT EXISTS `flash_sales` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `product_id` VARCHAR(36) NOT NULL,
-        `flash_price` DECIMAL(15,2) NOT NULL,
-        `allocated_stock` INT NOT NULL,
-        `starts_at` DATETIME NOT NULL,
-        `ends_at` DATETIME NOT NULL
-    ) ENGINE=InnoDB;
-
-    -- ===== Replika baca-saja (disinkronkan dari service pemilik, JANGAN ditulis oleh service ini) =====
-    CREATE TABLE IF NOT EXISTS `products` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `sku` VARCHAR(64) NOT NULL UNIQUE,
-        `title` VARCHAR(255) NOT NULL,
-        `description` TEXT NULL,
-        `base_price` DECIMAL(15,2) NOT NULL,
-        `brand_id` VARCHAR(36) NULL,
-        `weight_gram` INT NOT NULL DEFAULT 0,
-        `is_published` TINYINT(1) DEFAULT 1,
+        `order_number` VARCHAR(64) NOT NULL UNIQUE,
+        `customer_id` VARCHAR(36) NOT NULL,
+        `shipping_address_id` VARCHAR(36) NOT NULL,
+        `order_status_id` VARCHAR(36) NOT NULL,
+        `warehouse_id` VARCHAR(36) NOT NULL,
+        `total_gross_amount` DECIMAL(15,2) NOT NULL,
+        `discount_amount` DECIMAL(15,2) DEFAULT 0.00,
+        `tax_amount` DECIMAL(15,2) DEFAULT 0.00,
+        `shipping_fee` DECIMAL(15,2) NOT NULL,
+        `total_net_amount` DECIMAL(15,2) NOT NULL,
         `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB;
 
-    CREATE TABLE IF NOT EXISTS `product_images` (
-        `id` VARCHAR(36) PRIMARY KEY,
-        `product_id` VARCHAR(36) NOT NULL,
-        `image_url` VARCHAR(500) NOT NULL,
-        `is_primary` TINYINT(1) DEFAULT 0,
-        `display_order` INT DEFAULT 0
-    ) ENGINE=InnoDB;
-
     -- ===== Tabel pendukung event (idempotensi + outbox) =====
     CREATE TABLE IF NOT EXISTS `processed_events` (
         `consumer_name` VARCHAR(100) NOT NULL,
@@ -456,42 +430,58 @@ data:
     ) ENGINE=InnoDB;
 
     -- ===== Data awal (seed) =====
-    INSERT INTO `promotions` (`id`, `promo_code`, `promo_name`, `start_date`, `end_date`, `is_active`) VALUES
-    ('pro00001-0000-0000-0000-000000000001', 'SEMBARANG-SEPT', 'Promo Merdeka Belanja Sembako', '2026-09-01 00:00:00', '2026-09-30 23:59:59', 1),
-    ('pro00001-0000-0000-0000-000000000002', 'TECHFEST-2026', 'Festival Perangkat Kerja & Rumah', '2026-09-01 00:00:00', '2026-10-15 23:59:59', 1);
-    INSERT INTO `promotion_rules` (`id`, `promotion_id`, `min_purchase_amount`, `discount_percentage`, `max_discount_cap`) VALUES
-    ('pr000001-0000-0000-0000-000000000001', 'pro00001-0000-0000-0000-000000000001', 100000.00, 10.00, 25000.00),
-    ('pr000001-0000-0000-0000-000000000002', 'pro00001-0000-0000-0000-000000000002', 300000.00, 15.00, 50000.00);
-    INSERT INTO `vouchers` (`id`, `voucher_code`, `voucher_value`, `quota_limit`, `quota_used`, `expires_at`) VALUES
-    ('v0000001-0000-0000-0000-000000000001', 'BALISEHAT20', 20000.00, 500, 48, '2027-12-31 23:59:59'),
-    ('v0000001-0000-0000-0000-000000000002', 'TECHFEST50', 50000.00, 100, 12, '2027-12-31 23:59:59'),
-    ('v0000001-0000-0000-0000-000000000003', 'GRATISONGKIR', 15000.00, 1000, 120, '2027-12-31 23:59:59'),
-    ('v0000001-0000-0000-0000-000000000004', 'WELCOME10', 10000.00, 2000, 85, '2027-12-31 23:59:59');
-    INSERT INTO `voucher_usages` (`id`, `voucher_id`, `user_id`, `order_id`) VALUES
-    ('vu000001-0000-0000-0000-000000000001', 'v0000001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000003', 'ord00001-0000-0000-0000-000000000001');
-    INSERT INTO `loyalty_points` (`id`, `user_id`, `current_points`) VALUES
-    ('loy00001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000003', 280),
-    ('loy00001-0000-0000-0000-000000000002', 'u0000001-0000-0000-0000-000000000004', 520);
-    INSERT INTO `point_transactions` (`id`, `loyalty_point_id`, `points`, `point_type`, `reference_order_id`) VALUES
-    ('ptx00001-0000-0000-0000-000000000001', 'loy00001-0000-0000-0000-000000000001', 280, 'EARNED', 'ord00001-0000-0000-0000-000000000001');
-    INSERT INTO `flash_sales` (`id`, `product_id`, `flash_price`, `allocated_stock`, `starts_at`, `ends_at`) VALUES
-    ('fs000001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000003', 149000.00, 30, '2026-09-05 12:00:00', '2026-09-10 18:00:00');
+    INSERT INTO `ticket_categories` (`id`, `category_name`) VALUES
+    ('tc000001-0000-0000-0000-000000000001', 'Kendala Pengiriman & Kurir'),
+    ('tc000001-0000-0000-0000-000000000002', 'Masalah Pembayaran & Tagihan'),
+    ('tc000001-0000-0000-0000-000000000003', 'Kualitas Produk & Retur Barang');
+    INSERT INTO `ticket_sla_configs` (`id`, `category_id`, `max_response_hours`, `max_resolution_hours`) VALUES
+    ('sla00001-0000-0000-0000-000000000001', 'tc000001-0000-0000-0000-000000000001', 2, 24),
+    ('sla00001-0000-0000-0000-000000000002', 'tc000001-0000-0000-0000-000000000002', 1, 12),
+    ('sla00001-0000-0000-0000-000000000003', 'tc000001-0000-0000-0000-000000000003', 4, 48);
+    INSERT INTO `customer_tickets` (
+        `id`, `ticket_code`, `customer_id`, `order_id`, `category_id`, `subject`, `priority`, `status`, `created_at`
+    ) VALUES (
+        'tkt00001-0000-0000-0000-000000000001', 'TKT-202609-001', 
+        'u0000001-0000-0000-0000-000000000003', 'ord00001-0000-0000-0000-000000000001', 
+        'tc000001-0000-0000-0000-000000000001', 'Konfirmasi Penerimaan Paket Beras', 'LOW', 'RESOLVED', '2026-09-01 12:00:00'
+    ), (
+        'tkt00001-0000-0000-0000-000000000002', 'TKT-202609-002', 
+        'u0000001-0000-0000-0000-000000000004', 'ord00001-0000-0000-0000-000000000002', 
+        'tc000001-0000-0000-0000-000000000002', 'Bantuan Cara Pembayaran Virtual Account', 'MEDIUM', 'OPEN', '2026-09-02 15:00:00'
+    );
+    INSERT INTO `ticket_messages` (`id`, `ticket_id`, `sender_user_id`, `message_body`, `sent_at`) VALUES
+    ('tkm00001-0000-0000-0000-000000000001', 'tkt00001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000003', 'Halo CS, paket sudah diterima rapi. Terima kasih banyak!', '2026-09-01 12:00:00'),
+    ('tkm00001-0000-0000-0000-000000000002', 'tkt00001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000007', 'Sama-sama Bapak Wayan! Senang bisa melayani Anda. Sehat selalu!', '2026-09-01 12:15:00'),
+    ('tkm00001-0000-0000-0000-000000000003', 'tkt00001-0000-0000-0000-000000000002', 'u0000001-0000-0000-0000-000000000004', 'Halo, nomor virtual account BCA saya tidak bisa dicopy, mohon bantuannya.', '2026-09-02 15:00:00');
+    INSERT INTO `ticket_assignments` (`id`, `ticket_id`, `assigned_agent_id`, `assigned_at`) VALUES
+    ('tas00001-0000-0000-0000-000000000001', 'tkt00001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000007', '2026-09-01 12:05:00'),
+    ('tas00001-0000-0000-0000-000000000002', 'tkt00001-0000-0000-0000-000000000002', 'u0000001-0000-0000-0000-000000000007', '2026-09-02 15:05:00');
+    INSERT INTO `ticket_ratings` (`id`, `ticket_id`, `satisfaction_score`, `feedback`) VALUES
+    ('tr000001-0000-0000-0000-000000000001', 'tkt00001-0000-0000-0000-000000000001', 5, 'Respon CS Rini sangat ramah dan tanggap!');
+    INSERT INTO `faq_articles` (`id`, `category_id`, `question`, `answer`, `is_published`) VALUES
+    ('faq00001-0000-0000-0000-000000000001', 'tc000001-0000-0000-0000-000000000001', 'Berapa lama estimasi pengiriman instant?', 'Pengiriman instant melalui GoSend tiba dalam 1 hingga 3 jam setelah barang diserahkan ke kurir.', 1),
+    ('faq00001-0000-0000-0000-000000000002', 'tc000001-0000-0000-0000-000000000002', 'Metode pembayaran apa saja yang didukung?', 'Kami mendukung QRIS (Gopay, OVO, ShopeePay), Transfer Virtual Account (BCA, Mandiri), dan Nusantara Store Credit.', 1),
+    ('faq00001-0000-0000-0000-000000000003', 'tc000001-0000-0000-0000-000000000003', 'Bagaimana prosedur retur barang rusak?', 'Laporkan via menu Bantuan & Tiket dalam 1x24 jam sejak barang tiba dengan menyertakan foto unboxing produk.', 1);
 
     SET FOREIGN_KEY_CHECKS = 1;
 ---
-# ---- ConfigMap RabbitMQ (non-sensitif) ----
+# ---- ConfigMap konfigurasi API Gateway KrakenD (hasil gateway/krakend.json, host *-service -> *-svc) ----
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: rabbitmq-config
+  name: gateway-krakend-config
   namespace: supermart-k8s
   labels:
-    app: rabbitmq
+    app: api-gateway
     part-of: supermart
 data:
-  RABBITMQ_DEFAULT_VHOST: "/supermart"
-  RABBITMQ_NODENAME: "rabbit@rabbitmq"
+  krakend.json: |
+    {"$schema":"https://www.krakend.io/schema/v2.6/krakend.json","version":3,"name":"SuperMart API Gateway","port":8080,"timeout":"3000ms","extra_config":{"security/cors":{"allow_origins":["http://localhost:4200","http://localhost:8000"],"allow_methods":["GET","POST","PUT","PATCH","DELETE","OPTIONS"],"allow_headers":["Origin","Authorization","Content-Type","Accept"],"expose_headers":["Content-Length","X-Krakend-Completed"],"max_age":"12h","allow_credentials":false}},"endpoints":[{"endpoint":"/api/v1/health","method":"GET","output_encoding":"json","timeout":"2000ms","backend":[{"url_pattern":"/api/v1/health","group":"auth","encoding":"json","host":["http://auth-svc:3000"]},{"url_pattern":"/api/v1/health","group":"catalog","encoding":"json","host":["http://catalog-svc:3000"]},{"url_pattern":"/api/v1/health","group":"inventory","encoding":"json","host":["http://inventory-svc:3000"]},{"url_pattern":"/api/v1/health","group":"order","encoding":"json","host":["http://order-svc:3000"]},{"url_pattern":"/api/v1/health","group":"payment","encoding":"json","host":["http://payment-svc:3000"]},{"url_pattern":"/api/v1/health","group":"promotion","encoding":"json","host":["http://promotion-svc:3000"]},{"url_pattern":"/api/v1/health","group":"logistics","encoding":"json","host":["http://logistics-svc:3000"]},{"url_pattern":"/api/v1/health","group":"procurement","encoding":"json","host":["http://procurement-svc:3000"]},{"url_pattern":"/api/v1/health","group":"support","encoding":"json","host":["http://support-svc:3000"]}],"extra_config":{},"input_headers":[]},{"endpoint":"/api/v1/auth/login","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"backend":[{"url_pattern":"/api/v1/auth/login","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"qos/ratelimit/router":{"client_max_rate":10,"every":"1m","client_capacity":10,"strategy":"ip"}}},{"endpoint":"/api/v1/auth/register","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"backend":[{"url_pattern":"/api/v1/auth/register","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"qos/ratelimit/router":{"client_max_rate":5,"every":"1m","client_capacity":5,"strategy":"ip"}}},{"endpoint":"/api/v1/auth/me","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/me","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/auth/me","method":"PUT","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/me","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/auth/addresses","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/addresses","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/auth/addresses","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/addresses","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/auth/addresses/{id}","method":"DELETE","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/addresses/{id}","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/auth/kyc","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/kyc","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/auth/kyc","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/kyc","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/auth/users","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/users","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/auth/users","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/users","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/auth/users/{id}","method":"PUT","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/users/{id}","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/auth/users/{id}/status","method":"PUT","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/users/{id}/status","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/auth/users/{id}","method":"DELETE","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/users/{id}","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/auth/roles","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/roles","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/auth/permissions","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/permissions","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/auth/kyc/{id}/verify","method":"PUT","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/auth/kyc/{id}/verify","encoding":"no-op","host":["http://auth-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/support/faq","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"input_query_strings":["category_id"],"backend":[{"url_pattern":"/api/v1/support/faq","encoding":"no-op","host":["http://support-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/support/categories","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"input_query_strings":["category_id"],"backend":[{"url_pattern":"/api/v1/support/categories","encoding":"no-op","host":["http://support-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/support/tickets","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["category_id"],"backend":[{"url_pattern":"/api/v1/support/tickets","encoding":"no-op","host":["http://support-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/support/tickets/{id}","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["category_id"],"backend":[{"url_pattern":"/api/v1/support/tickets/{id}","encoding":"no-op","host":["http://support-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/support/tickets","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/support/tickets","encoding":"no-op","host":["http://support-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/support/tickets/{id}/messages","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/support/tickets/{id}/messages","encoding":"no-op","host":["http://support-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/support/tickets/{id}/rate","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/support/tickets/{id}/rate","encoding":"no-op","host":["http://support-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/support/disputes","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["category_id"],"backend":[{"url_pattern":"/api/v1/support/disputes","encoding":"no-op","host":["http://support-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/support/disputes","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/support/disputes","encoding":"no-op","host":["http://support-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/support/tickets/{id}/status","method":"PUT","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/support/tickets/{id}/status","encoding":"no-op","host":["http://support-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","CS_AGENT"]}}},{"endpoint":"/api/v1/support/tickets/{id}/assign","method":"PUT","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/support/tickets/{id}/assign","encoding":"no-op","host":["http://support-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","CS_AGENT"]}}},{"endpoint":"/api/v1/support/faq","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/support/faq","encoding":"no-op","host":["http://support-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","CS_AGENT"]}}},{"endpoint":"/api/v1/catalog/products","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"backend":[{"url_pattern":"/api/v1/catalog/products","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/catalog/products/{id}","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"backend":[{"url_pattern":"/api/v1/catalog/products/{id}","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/catalog/products/{id}/reviews","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"backend":[{"url_pattern":"/api/v1/catalog/products/{id}/reviews","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/catalog/categories","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"backend":[{"url_pattern":"/api/v1/catalog/categories","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/catalog/brands","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"backend":[{"url_pattern":"/api/v1/catalog/brands","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/catalog/products/{id}/summary","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"backend":[{"url_pattern":"/api/v1/catalog/products/{id}/summary","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/catalog/products/{id}/reviews","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/catalog/products/{id}/reviews","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/catalog/products","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/catalog/products","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/catalog/products/{id}","method":"PUT","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/catalog/products/{id}","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/catalog/products/{id}","method":"DELETE","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/catalog/products/{id}","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/catalog/categories","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/catalog/categories","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/catalog/brands","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/catalog/brands","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/promotions","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"backend":[{"url_pattern":"/api/v1/promotions","encoding":"no-op","host":["http://promotion-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/promotions/vouchers","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"backend":[{"url_pattern":"/api/v1/promotions/vouchers","encoding":"no-op","host":["http://promotion-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/promotions/flash-sales","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"backend":[{"url_pattern":"/api/v1/promotions/flash-sales","encoding":"no-op","host":["http://promotion-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/promotions/vouchers/validate","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/promotions/vouchers/validate","encoding":"no-op","host":["http://promotion-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/promotions/loyalty","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/promotions/loyalty","encoding":"no-op","host":["http://promotion-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/promotions/loyalty/redeem","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/promotions/loyalty/redeem","encoding":"no-op","host":["http://promotion-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/promotions","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/promotions","encoding":"no-op","host":["http://promotion-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/promotions/vouchers","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/promotions/vouchers","encoding":"no-op","host":["http://promotion-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/storefront","method":"GET","output_encoding":"json","timeout":"2500ms","backend":[{"url_pattern":"/api/v1/catalog/products","group":"products","encoding":"json","host":["http://catalog-svc:3000"]},{"url_pattern":"/api/v1/catalog/categories","group":"categories","encoding":"json","host":["http://catalog-svc:3000"]},{"url_pattern":"/api/v1/promotions/flash-sales","group":"flash_sales","encoding":"json","host":["http://promotion-svc:3000"]}],"extra_config":{},"input_headers":[]},{"endpoint":"/api/v1/products/{id}","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Accept"],"backend":[{"url_pattern":"/api/v1/catalog/products/{id}","encoding":"no-op","host":["http://catalog-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/inventory/warehouses","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["warehouse_id"],"backend":[{"url_pattern":"/api/v1/inventory/warehouses","encoding":"no-op","host":["http://inventory-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/inventory/warehouses/{id}/zones","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["warehouse_id"],"backend":[{"url_pattern":"/api/v1/inventory/warehouses/{id}/zones","encoding":"no-op","host":["http://inventory-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/inventory/stocks","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["warehouse_id"],"backend":[{"url_pattern":"/api/v1/inventory/stocks","encoding":"no-op","host":["http://inventory-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/inventory/stocks/{id}/adjust","method":"PUT","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/inventory/stocks/{id}/adjust","encoding":"no-op","host":["http://inventory-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/inventory/mutations","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/inventory/mutations","encoding":"no-op","host":["http://inventory-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/inventory/mutations","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["warehouse_id"],"backend":[{"url_pattern":"/api/v1/inventory/mutations","encoding":"no-op","host":["http://inventory-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/inventory/alerts","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["warehouse_id"],"backend":[{"url_pattern":"/api/v1/inventory/alerts","encoding":"no-op","host":["http://inventory-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/inventory/opnames","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["warehouse_id"],"backend":[{"url_pattern":"/api/v1/inventory/opnames","encoding":"no-op","host":["http://inventory-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/inventory/opnames","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/inventory/opnames","encoding":"no-op","host":["http://inventory-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/inventory/warehouses","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/inventory/warehouses","encoding":"no-op","host":["http://inventory-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/procurement/suppliers","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["po_id"],"backend":[{"url_pattern":"/api/v1/procurement/suppliers","encoding":"no-op","host":["http://procurement-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/procurement/suppliers","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/procurement/suppliers","encoding":"no-op","host":["http://procurement-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/procurement/purchase-orders","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["po_id"],"backend":[{"url_pattern":"/api/v1/procurement/purchase-orders","encoding":"no-op","host":["http://procurement-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/procurement/purchase-orders/{id}","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["po_id"],"backend":[{"url_pattern":"/api/v1/procurement/purchase-orders/{id}","encoding":"no-op","host":["http://procurement-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/procurement/purchase-orders","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/procurement/purchase-orders","encoding":"no-op","host":["http://procurement-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/procurement/purchase-orders/{id}/approve","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/procurement/purchase-orders/{id}/approve","encoding":"no-op","host":["http://procurement-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/procurement/grn","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["po_id"],"backend":[{"url_pattern":"/api/v1/procurement/grn","encoding":"no-op","host":["http://procurement-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/procurement/grn","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/procurement/grn","encoding":"no-op","host":["http://procurement-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/procurement/invoices","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["po_id"],"backend":[{"url_pattern":"/api/v1/procurement/invoices","encoding":"no-op","host":["http://procurement-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/orders/cart","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["status_id"],"backend":[{"url_pattern":"/api/v1/orders/cart","encoding":"no-op","host":["http://order-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["CUSTOMER"]}}},{"endpoint":"/api/v1/orders/cart","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/orders/cart","encoding":"no-op","host":["http://order-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["CUSTOMER"]}}},{"endpoint":"/api/v1/orders/cart/{id}","method":"PUT","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/orders/cart/{id}","encoding":"no-op","host":["http://order-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["CUSTOMER"]}}},{"endpoint":"/api/v1/orders/cart/{id}","method":"DELETE","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/orders/cart/{id}","encoding":"no-op","host":["http://order-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["CUSTOMER"]}}},{"endpoint":"/api/v1/orders/checkout","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/orders/checkout","encoding":"no-op","host":["http://order-svc:3000"]}],"extra_config":{"qos/ratelimit/router":{"client_max_rate":10,"every":"1m","client_capacity":10,"strategy":"header","key":"X-User-ID"},"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["CUSTOMER"]}}},{"endpoint":"/api/v1/orders/statuses","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["status_id"],"backend":[{"url_pattern":"/api/v1/orders/statuses","encoding":"no-op","host":["http://order-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/orders","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["status_id"],"backend":[{"url_pattern":"/api/v1/orders","encoding":"no-op","host":["http://order-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/orders/{id}","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["status_id"],"backend":[{"url_pattern":"/api/v1/orders/{id}","encoding":"no-op","host":["http://order-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/orders/{id}/cancel","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/orders/{id}/cancel","encoding":"no-op","host":["http://order-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/orders/{id}/notes","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/orders/{id}/notes","encoding":"no-op","host":["http://order-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/orders/{id}/status","method":"PUT","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/orders/{id}/status","encoding":"no-op","host":["http://order-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF"]}}},{"endpoint":"/api/v1/payments/methods","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"backend":[{"url_pattern":"/api/v1/payments/methods","encoding":"no-op","host":["http://payment-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/payments/invoices","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/payments/invoices","encoding":"no-op","host":["http://payment-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/payments/invoices/{id}","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/payments/invoices/{id}","encoding":"no-op","host":["http://payment-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/payments/invoices/order/{order_id}","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/payments/invoices/order/{order_id}","encoding":"no-op","host":["http://payment-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/payments/pay","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/payments/pay","encoding":"no-op","host":["http://payment-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/payments/credits","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/payments/credits","encoding":"no-op","host":["http://payment-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/payments/credits/topup","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/payments/credits/topup","encoding":"no-op","host":["http://payment-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/payments/refunds","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/payments/refunds","encoding":"no-op","host":["http://payment-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/payments/refunds","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/payments/refunds","encoding":"no-op","host":["http://payment-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/payments/refunds/{id}/approve","method":"PUT","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/payments/refunds/{id}/approve","encoding":"no-op","host":["http://payment-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN"]}}},{"endpoint":"/api/v1/logistics/couriers","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"input_query_strings":["driver_id","status"],"backend":[{"url_pattern":"/api/v1/logistics/couriers","encoding":"no-op","host":["http://logistics-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/logistics/services","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"input_query_strings":["driver_id","status"],"backend":[{"url_pattern":"/api/v1/logistics/services","encoding":"no-op","host":["http://logistics-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/logistics/rates","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept"],"input_query_strings":["driver_id","status"],"backend":[{"url_pattern":"/api/v1/logistics/rates","encoding":"no-op","host":["http://logistics-svc:3000"]}],"extra_config":{}},{"endpoint":"/api/v1/logistics/shipments/{id}","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["driver_id","status"],"backend":[{"url_pattern":"/api/v1/logistics/shipments/{id}","encoding":"no-op","host":["http://logistics-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/logistics/order/{order_id}","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["driver_id","status"],"backend":[{"url_pattern":"/api/v1/logistics/order/{order_id}","encoding":"no-op","host":["http://logistics-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/logistics/shipments","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["driver_id","status"],"backend":[{"url_pattern":"/api/v1/logistics/shipments","encoding":"no-op","host":["http://logistics-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF","COURIER"]}}},{"endpoint":"/api/v1/logistics/shipments","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/logistics/shipments","encoding":"no-op","host":["http://logistics-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF","COURIER"]}}},{"endpoint":"/api/v1/logistics/shipments/{id}/status","method":"PUT","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/logistics/shipments/{id}/status","encoding":"no-op","host":["http://logistics-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF","COURIER"]}}},{"endpoint":"/api/v1/logistics/shipments/{id}/pod","method":"POST","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/logistics/shipments/{id}/pod","encoding":"no-op","host":["http://logistics-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF","COURIER"]}}},{"endpoint":"/api/v1/logistics/runs","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["driver_id","status"],"backend":[{"url_pattern":"/api/v1/logistics/runs","encoding":"no-op","host":["http://logistics-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF","COURIER"]}}},{"endpoint":"/api/v1/logistics/drivers","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["driver_id","status"],"backend":[{"url_pattern":"/api/v1/logistics/drivers","encoding":"no-op","host":["http://logistics-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF","COURIER"]}}},{"endpoint":"/api/v1/logistics/vehicles","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Content-Type","Accept","X-User-ID","X-User-Role"],"input_query_strings":["driver_id","status"],"backend":[{"url_pattern":"/api/v1/logistics/vehicles","encoding":"no-op","host":["http://logistics-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]],"roles":["SUPER_ADMIN","WAREHOUSE_STAFF","COURIER"]}}},{"endpoint":"/api/v1/order-summary/{order_id}","method":"GET","output_encoding":"json","timeout":"2500ms","input_headers":["Authorization","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/orders/{order_id}","group":"order_info","encoding":"json","target":"data","deny":["histories","notes","shipping"],"host":["http://order-svc:3000"]},{"url_pattern":"/api/v1/payments/invoices/order/{order_id}","group":"invoice_info","encoding":"json","target":"data","host":["http://payment-svc:3000"]},{"url_pattern":"/api/v1/logistics/order/{order_id}","group":"delivery_info","encoding":"json","target":"data","deny":["tracking_logs","proof"],"host":["http://logistics-svc:3000"]}],"extra_config":{"qos/ratelimit/router":{"client_max_rate":20,"every":"1m","client_capacity":20,"strategy":"header","key":"X-User-ID"},"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}},{"endpoint":"/api/v1/invoices/{order_id}","method":"GET","output_encoding":"no-op","input_headers":["Authorization","Accept","X-User-ID","X-User-Role"],"backend":[{"url_pattern":"/api/v1/payments/invoices/order/{order_id}","encoding":"no-op","host":["http://payment-svc:3000"]}],"extra_config":{"auth/validator":{"alg":"HS256","jwk_local_path":"/etc/krakend/symmetric-key.json","disable_jwk_security":true,"roles_key":"role","propagate_claims":[["sub","X-User-ID"],["role","X-User-Role"]]}}}]}
 ---
+
+#==================================================================================================
+# ANGGOTA 2 - CATALOG    : catalog-service, promotion-service, RabbitMQ
+#==================================================================================================
 
 #==================================================================================================
 # ANGGOTA 3 - INVENTORY  : inventory-service, procurement-service, notification-worker

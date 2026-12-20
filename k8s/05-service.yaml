@@ -1,106 +1,100 @@
 #==================================================================================================
 # ANGGOTA 1 - IDENTITY   : auth-service, support-service, api-gateway (KrakenD), Ingress
 #==================================================================================================
+# ---- Service auth-db-svc (ClusterIP, hanya internal) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-db-svc
+  namespace: supermart-k8s
+  labels:
+    app: auth-db
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: auth-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+# ---- Service auth-svc (ClusterIP) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-svc
+  namespace: supermart-k8s
+  labels:
+    app: auth-service
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: auth-service
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+# ---- Service support-db-svc (ClusterIP, hanya internal) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: support-db-svc
+  namespace: supermart-k8s
+  labels:
+    app: support-db
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: support-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+# ---- Service support-svc (ClusterIP) ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: support-svc
+  namespace: supermart-k8s
+  labels:
+    app: support-service
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: support-service
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+# ---- Service gateway-svc (ClusterIP :80 -> KrakenD :8080), satu-satunya backend Ingress ----
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway-svc
+  namespace: supermart-k8s
+  labels:
+    app: api-gateway
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: api-gateway
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
 
 #==================================================================================================
 # ANGGOTA 2 - CATALOG    : catalog-service, promotion-service, RabbitMQ
 #==================================================================================================
-# ---- Service catalog-db-svc (ClusterIP, hanya internal) ----
-apiVersion: v1
-kind: Service
-metadata:
-  name: catalog-db-svc
-  namespace: supermart-k8s
-  labels:
-    app: catalog-db
-    part-of: supermart
-spec:
-  type: ClusterIP
-  selector:
-    app: catalog-db
-  ports:
-    - name: mysql
-      port: 3306
-      targetPort: 3306
----
-# ---- Service catalog-svc (ClusterIP) ----
-apiVersion: v1
-kind: Service
-metadata:
-  name: catalog-svc
-  namespace: supermart-k8s
-  labels:
-    app: catalog-service
-    part-of: supermart
-spec:
-  type: ClusterIP
-  selector:
-    app: catalog-service
-  ports:
-    - name: http
-      port: 3000
-      targetPort: 3000
-    - name: grpc
-      port: 50051
-      targetPort: 50051
----
-# ---- Service promotion-db-svc (ClusterIP, hanya internal) ----
-apiVersion: v1
-kind: Service
-metadata:
-  name: promotion-db-svc
-  namespace: supermart-k8s
-  labels:
-    app: promotion-db
-    part-of: supermart
-spec:
-  type: ClusterIP
-  selector:
-    app: promotion-db
-  ports:
-    - name: mysql
-      port: 3306
-      targetPort: 3306
----
-# ---- Service promotion-svc (ClusterIP) ----
-apiVersion: v1
-kind: Service
-metadata:
-  name: promotion-svc
-  namespace: supermart-k8s
-  labels:
-    app: promotion-service
-    part-of: supermart
-spec:
-  type: ClusterIP
-  selector:
-    app: promotion-service
-  ports:
-    - name: http
-      port: 3000
-      targetPort: 3000
----
-# ---- Service rabbitmq-svc (ClusterIP: AMQP 5672 & management 15672) ----
-apiVersion: v1
-kind: Service
-metadata:
-  name: rabbitmq-svc
-  namespace: supermart-k8s
-  labels:
-    app: rabbitmq
-    part-of: supermart
-spec:
-  type: ClusterIP
-  selector:
-    app: rabbitmq
-  ports:
-    - name: amqp
-      port: 5672
-      targetPort: 5672
-    - name: management
-      port: 15672
-      targetPort: 15672
----
 
 #==================================================================================================
 # ANGGOTA 3 - INVENTORY  : inventory-service, procurement-service, notification-worker

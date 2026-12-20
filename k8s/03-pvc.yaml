@@ -1,58 +1,42 @@
 #==================================================================================================
 # ANGGOTA 1 - IDENTITY   : auth-service, support-service, api-gateway (KrakenD), Ingress
 #==================================================================================================
+# ---- PVC data MySQL auth-db ----
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: auth-db-pvc
+  namespace: supermart-k8s
+  labels:
+    app: auth-db
+    part-of: supermart
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+# ---- PVC data MySQL support-db ----
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: support-db-pvc
+  namespace: supermart-k8s
+  labels:
+    app: support-db
+    part-of: supermart
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
 
 #==================================================================================================
 # ANGGOTA 2 - CATALOG    : catalog-service, promotion-service, RabbitMQ
 #==================================================================================================
-# ---- PVC data MySQL catalog-db ----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: catalog-db-pvc
-  namespace: supermart-k8s
-  labels:
-    app: catalog-db
-    part-of: supermart
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 1Gi
----
-# ---- PVC data MySQL promotion-db ----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: promotion-db-pvc
-  namespace: supermart-k8s
-  labels:
-    app: promotion-db
-    part-of: supermart
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 1Gi
----
-# ---- PVC data & antrean durable RabbitMQ ----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: rabbitmq-pvc
-  namespace: supermart-k8s
-  labels:
-    app: rabbitmq
-    part-of: supermart
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 1Gi
----
 
 #==================================================================================================
 # ANGGOTA 3 - INVENTORY  : inventory-service, procurement-service, notification-worker
