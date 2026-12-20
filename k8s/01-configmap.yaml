@@ -482,6 +482,484 @@ data:
 #==================================================================================================
 # ANGGOTA 2 - CATALOG    : catalog-service, promotion-service, RabbitMQ
 #==================================================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalog-config
+  namespace: supermart-k8s
+  labels:
+    app: catalog-service
+    part-of: supermart
+data:
+  MYSQL_HOST: "catalog-db-svc"
+  MYSQL_DATABASE: "catalog_db"
+  MYSQL_USER: "catalog_user"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalog-db-schema
+  namespace: supermart-k8s
+  labels:
+    app: catalog-db
+    part-of: supermart
+data:
+  10-schema.sql: |
+    -- File ini DIHASILKAN oleh scripts/split_db.py. Jangan diedit manual.
+    CREATE DATABASE IF NOT EXISTS `catalog_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    USE `catalog_db`;
+    SET FOREIGN_KEY_CHECKS = 0;
+
+    -- ===== Tabel milik catalog-service =====
+    CREATE TABLE IF NOT EXISTS `brands` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `brand_name` VARCHAR(100) NOT NULL UNIQUE,
+        `logo_url` VARCHAR(500) NULL,
+        `website_url` VARCHAR(255) NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `categories` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `category_name` VARCHAR(100) NOT NULL,
+        `slug` VARCHAR(150) NOT NULL UNIQUE,
+        `icon_url` VARCHAR(500) NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `category_hierarchies` (
+        `parent_category_id` VARCHAR(36) NOT NULL,
+        `child_category_id` VARCHAR(36) NOT NULL,
+        `depth_level` INT DEFAULT 1,
+        PRIMARY KEY (`parent_category_id`, `child_category_id`),
+        FOREIGN KEY (`parent_category_id`) REFERENCES `categories`(`id`) ON DELETE CASCADE,
+        FOREIGN KEY (`child_category_id`) REFERENCES `categories`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `products` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `sku` VARCHAR(64) NOT NULL UNIQUE,
+        `title` VARCHAR(255) NOT NULL,
+        `description` TEXT NULL,
+        `base_price` DECIMAL(15,2) NOT NULL,
+        `brand_id` VARCHAR(36) NULL,
+        `weight_gram` INT NOT NULL DEFAULT 0,
+        `is_published` TINYINT(1) DEFAULT 1,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`brand_id`) REFERENCES `brands`(`id`) ON DELETE SET NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `product_translations` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `product_id` VARCHAR(36) NOT NULL,
+        `language_code` VARCHAR(10) NOT NULL,
+        `translated_title` VARCHAR(255) NOT NULL,
+        `translated_description` TEXT NULL,
+        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `product_categories` (
+        `product_id` VARCHAR(36) NOT NULL,
+        `category_id` VARCHAR(36) NOT NULL,
+        PRIMARY KEY (`product_id`, `category_id`),
+        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE,
+        FOREIGN KEY (`category_id`) REFERENCES `categories`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `product_attributes` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `attribute_name` VARCHAR(100) NOT NULL UNIQUE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `attribute_values` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `attribute_id` VARCHAR(36) NOT NULL,
+        `value_name` VARCHAR(100) NOT NULL,
+        FOREIGN KEY (`attribute_id`) REFERENCES `product_attributes`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `product_attribute_values` (
+        `product_id` VARCHAR(36) NOT NULL,
+        `attribute_value_id` VARCHAR(36) NOT NULL,
+        PRIMARY KEY (`product_id`, `attribute_value_id`),
+        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE,
+        FOREIGN KEY (`attribute_value_id`) REFERENCES `attribute_values`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `product_images` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `product_id` VARCHAR(36) NOT NULL,
+        `image_url` VARCHAR(500) NOT NULL,
+        `is_primary` TINYINT(1) DEFAULT 0,
+        `display_order` INT DEFAULT 0,
+        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `product_variants` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `product_id` VARCHAR(36) NOT NULL,
+        `variant_sku` VARCHAR(64) NOT NULL UNIQUE,
+        `additional_price` DECIMAL(15,2) DEFAULT 0.00,
+        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `product_variant_options` (
+        `variant_id` VARCHAR(36) NOT NULL,
+        `attribute_value_id` VARCHAR(36) NOT NULL,
+        PRIMARY KEY (`variant_id`, `attribute_value_id`),
+        FOREIGN KEY (`variant_id`) REFERENCES `product_variants`(`id`) ON DELETE CASCADE,
+        FOREIGN KEY (`attribute_value_id`) REFERENCES `attribute_values`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `tags` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `tag_name` VARCHAR(50) NOT NULL UNIQUE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `product_tags` (
+        `product_id` VARCHAR(36) NOT NULL,
+        `tag_id` VARCHAR(36) NOT NULL,
+        PRIMARY KEY (`product_id`, `tag_id`),
+        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE,
+        FOREIGN KEY (`tag_id`) REFERENCES `tags`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `product_barcodes` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `product_id` VARCHAR(36) NOT NULL,
+        `barcode_number` VARCHAR(100) NOT NULL UNIQUE,
+        `barcode_type` VARCHAR(30) DEFAULT 'EAN-13',
+        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `product_reviews` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `product_id` VARCHAR(36) NOT NULL,
+        `user_id` VARCHAR(36) NOT NULL,
+        `rating` TINYINT NOT NULL CHECK (`rating` BETWEEN 1 AND 5),
+        `review_text` TEXT NULL,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    -- ===== Replika baca-saja (disinkronkan dari service pemilik, JANGAN ditulis oleh service ini) =====
+    CREATE TABLE IF NOT EXISTS `users` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `email` VARCHAR(255) NOT NULL UNIQUE,
+        `full_name` VARCHAR(150) NOT NULL,
+        `phone_number` VARCHAR(30) NULL,
+        `is_active` TINYINT(1) DEFAULT 1,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+
+    -- ===== Tabel pendukung event (idempotensi + outbox) =====
+    CREATE TABLE IF NOT EXISTS `processed_events` (
+        `consumer_name` VARCHAR(100) NOT NULL,
+        `event_id`      VARCHAR(36)  NOT NULL,
+        `event_type`    VARCHAR(100) NOT NULL,
+        `processed_at`  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`consumer_name`, `event_id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `outbox_events` (
+        `id`             VARCHAR(36)  PRIMARY KEY,
+        `aggregate_type` VARCHAR(50)  NOT NULL,
+        `aggregate_id`   VARCHAR(36)  NOT NULL,
+        `event_type`     VARCHAR(100) NOT NULL,
+        `routing_key`    VARCHAR(255) NOT NULL,
+        `payload`        JSON         NOT NULL,
+        `created_at`     DATETIME(3)  DEFAULT CURRENT_TIMESTAMP(3),
+        `published_at`   DATETIME(3)  NULL,
+        INDEX `idx_outbox_unpublished` (`published_at`, `created_at`)
+    ) ENGINE=InnoDB;
+
+    -- ===== Data awal (seed) =====
+    INSERT INTO `brands` (`id`, `brand_name`, `logo_url`, `website_url`) VALUES
+    ('b0000001-0000-0000-0000-000000000001', 'Indofood Agro', 'https://cdn.nusantara.com/brands/indofood.png', 'https://indofood.com'),
+    ('b0000001-0000-0000-0000-000000000002', 'Kintamani Coffee Roastery', 'https://cdn.nusantara.com/brands/kintamani.png', 'https://kintamanicoffee.id'),
+    ('b0000001-0000-0000-0000-000000000003', 'Logitech Indonesia', 'https://cdn.nusantara.com/brands/logitech.png', 'https://logitech.com'),
+    ('b0000001-0000-0000-0000-000000000004', 'Nutrilon Royal', 'https://cdn.nusantara.com/brands/nutrilon.png', 'https://nutriclub.co.id'),
+    ('b0000001-0000-0000-0000-000000000005', 'Unilever Fresh Mart', 'https://cdn.nusantara.com/brands/unilever.png', 'https://unilever.co.id'),
+    ('b0000001-0000-0000-0000-000000000006', 'Samsung Electronics ID', 'https://cdn.nusantara.com/brands/samsung.png', 'https://samsung.com/id');
+    INSERT INTO `categories` (`id`, `category_name`, `slug`, `icon_url`) VALUES
+    ('c0000001-0000-0000-0000-000000000001', 'Bahan Pokok & Sembako', 'bahan-pokok-sembako', 'https://cdn.nusantara.com/cat/sembako.png'),
+    ('c0000001-0000-0000-0000-000000000002', 'Kopi & Minuman Organik', 'kopi-minuman-organik', 'https://cdn.nusantara.com/cat/beverage.png'),
+    ('c0000001-0000-0000-0000-000000000003', 'Aksesoris Komputer & Gadget', 'aksesoris-komputer', 'https://cdn.nusantara.com/cat/computer.png'),
+    ('c0000001-0000-0000-0000-000000000004', 'Ibu & Bayi', 'ibu-dan-bayi', 'https://cdn.nusantara.com/cat/baby.png'),
+    ('c0000001-0000-0000-0000-000000000005', 'Perawatan Rumah & Dapur', 'perawatan-rumah', 'https://cdn.nusantara.com/cat/home.png'),
+    ('c0000001-0000-0000-0000-000000000006', 'Elektronik & Smart Home', 'elektronik-smart-home', 'https://cdn.nusantara.com/cat/electronics.png'),
+    ('c0000001-0000-0000-0000-000000000007', 'Beras & Padi Pilihan', 'beras-dan-padi', 'https://cdn.nusantara.com/cat/rice.png'),
+    ('c0000001-0000-0000-0000-000000000008', 'Kopi Spesialti Nusantara', 'kopi-spesialti', 'https://cdn.nusantara.com/cat/coffee.png');
+    INSERT INTO `category_hierarchies` (`parent_category_id`, `child_category_id`, `depth_level`) VALUES
+    ('c0000001-0000-0000-0000-000000000001', 'c0000001-0000-0000-0000-000000000007', 1),
+    ('c0000001-0000-0000-0000-000000000002', 'c0000001-0000-0000-0000-000000000008', 1);
+    INSERT INTO `products` (`id`, `sku`, `title`, `description`, `base_price`, `brand_id`, `weight_gram`, `is_published`) VALUES
+    ('p0000001-0000-0000-0000-000000000001', 'SEM-BMS-005', 'Beras Merah Organik Tabanan 5 Kg', 'Beras merah kualitas premium asli Tabanan Bali, kaya serat dan indeks glikemik rendah.', 95000.00, 'b0000001-0000-0000-0000-000000000001', 5000, 1),
+    ('p0000001-0000-0000-0000-000000000002', 'BEV-KNT-250', 'Biji Kopi Arabika Kintamani Honey Process 250g', 'Single origin Kintamani roast medium-to-dark dengan tasting notes citrus dan caramel.', 68000.00, 'b0000001-0000-0000-0000-000000000002', 250, 1),
+    ('p0000001-0000-0000-0000-000000000003', 'ACC-LOG-M22', 'Logitech M220 Silent Wireless Mouse', 'Mouse nirkabel hening 2.4 GHz dengan baterai tahan hingga 18 bulan.', 179000.00, 'b0000001-0000-0000-0000-000000000003', 150, 1),
+    ('p0000001-0000-0000-0000-000000000004', 'ACC-LOG-K38', 'Logitech K380 Multi-Device Bluetooth Keyboard', 'Keyboard bluetooth minimalis untuk Windows, Mac, Chrome OS, Android, dan iOS.', 459000.00, 'b0000001-0000-0000-0000-000000000003', 420, 1),
+    ('p0000001-0000-0000-0000-000000000005', 'SEM-MNG-002', 'Minyak Goreng Sawit Murni 2 Liter', 'Minyak kelapa sawit higienis dua kali penyaringan kaya vitamin A & E.', 34000.00, 'b0000001-0000-0000-0000-000000000001', 2000, 1),
+    ('p0000001-0000-0000-0000-000000000006', 'SEM-GLP-001', 'Gula Pasir Tebu Premium 1 Kg', 'Gula pasir kristal putih murni dari tebu pilihan Indonesia.', 17500.00, 'b0000001-0000-0000-0000-000000000001', 1000, 1),
+    ('p0000001-0000-0000-0000-000000000007', 'BEV-KNT-100', 'Bubuk Kopi Kintamani Drip Bag (Isi 10 Sachet)', 'Kopi arabika celup praktis kualitas specialty siap seduh kapan saja.', 55000.00, 'b0000001-0000-0000-0000-000000000002', 120, 1),
+    ('p0000001-0000-0000-0000-000000000008', 'ELC-SAM-A15', 'Samsung Galaxy A15 8/128GB LTE Blue', 'Smartphone layar 6.5 inci FHD+ Super AMOLED 90Hz, kamera 50MP triple.', 2499000.00, 'b0000001-0000-0000-0000-000000000006', 450, 1),
+    ('p0000001-0000-0000-0000-000000000009', 'HOM-RIN-100', 'Rinso Molto Deterjen Cair Japanese Peach 1.8L', 'Deterjen konsentrat anti noda dengan keharuman tahan lama 21 hari.', 42000.00, 'b0000001-0000-0000-0000-000000000005', 1800, 1),
+    ('p0000001-0000-0000-0000-000000000010', 'BAB-NUT-800', 'Nutrilon Royal 3 Vanila Tin 800g', 'Susu pertumbuhan formula Acti-Duobio+ untuk anak usia 1-3 tahun.', 215000.00, 'b0000001-0000-0000-0000-000000000004', 800, 1),
+    ('p0000001-0000-0000-0000-000000000011', 'ACC-LOG-C92', 'Logitech C920 HD Pro Webcam', 'Full HD 1080p webcam dengan dual stereo microphone untuk video conference.', 1150000.00, 'b0000001-0000-0000-0000-000000000003', 300, 1),
+    ('p0000001-0000-0000-0000-000000000012', 'HOM-SUN-750', 'Sunlight Jeruk Nipis 100 Pencuci Piring 750ml', 'Cairan pencuci piring ekstrak jeruk nipis asli membersihkan lemak 10x lebih cepat.', 16000.00, 'b0000001-0000-0000-0000-000000000005', 750, 1);
+    INSERT INTO `product_categories` (`product_id`, `category_id`) VALUES
+    ('p0000001-0000-0000-0000-000000000001', 'c0000001-0000-0000-0000-000000000001'),
+    ('p0000001-0000-0000-0000-000000000001', 'c0000001-0000-0000-0000-000000000007'),
+    ('p0000001-0000-0000-0000-000000000002', 'c0000001-0000-0000-0000-000000000002'),
+    ('p0000001-0000-0000-0000-000000000002', 'c0000001-0000-0000-0000-000000000008'),
+    ('p0000001-0000-0000-0000-000000000003', 'c0000001-0000-0000-0000-000000000003'),
+    ('p0000001-0000-0000-0000-000000000004', 'c0000001-0000-0000-0000-000000000003'),
+    ('p0000001-0000-0000-0000-000000000005', 'c0000001-0000-0000-0000-000000000001'),
+    ('p0000001-0000-0000-0000-000000000006', 'c0000001-0000-0000-0000-000000000001'),
+    ('p0000001-0000-0000-0000-000000000007', 'c0000001-0000-0000-0000-000000000002'),
+    ('p0000001-0000-0000-0000-000000000008', 'c0000001-0000-0000-0000-000000000006'),
+    ('p0000001-0000-0000-0000-000000000009', 'c0000001-0000-0000-0000-000000000005'),
+    ('p0000001-0000-0000-0000-000000000010', 'c0000001-0000-0000-0000-000000000004'),
+    ('p0000001-0000-0000-0000-000000000011', 'c0000001-0000-0000-0000-000000000003'),
+    ('p0000001-0000-0000-0000-000000000012', 'c0000001-0000-0000-0000-000000000005');
+    INSERT INTO `product_images` (`id`, `product_id`, `image_url`, `is_primary`, `display_order`) VALUES
+    ('img00001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000001', 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=500', 1, 1),
+    ('img00001-0000-0000-0000-000000000002', 'p0000001-0000-0000-0000-000000000002', 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=500', 1, 1),
+    ('img00001-0000-0000-0000-000000000003', 'p0000001-0000-0000-0000-000000000003', 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=500', 1, 1),
+    ('img00001-0000-0000-0000-000000000004', 'p0000001-0000-0000-0000-000000000004', 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500', 1, 1),
+    ('img00001-0000-0000-0000-000000000005', 'p0000001-0000-0000-0000-000000000008', 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=500', 1, 1);
+    INSERT INTO `product_variants` (`id`, `product_id`, `variant_sku`, `additional_price`) VALUES
+    ('var00001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000003', 'ACC-LOG-M22-BLK', 0.00),
+    ('var00001-0000-0000-0000-000000000002', 'p0000001-0000-0000-0000-000000000003', 'ACC-LOG-M22-RED', 5000.00),
+    ('var00001-0000-0000-0000-000000000003', 'p0000001-0000-0000-0000-000000000004', 'ACC-LOG-K38-OFFW', 15000.00);
+    INSERT INTO `product_barcodes` (`id`, `product_id`, `barcode_number`, `barcode_type`) VALUES
+    ('bar00001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000001', '8991234567011', 'EAN-13'),
+    ('bar00001-0000-0000-0000-000000000002', 'p0000001-0000-0000-0000-000000000002', '8991234567028', 'EAN-13'),
+    ('bar00001-0000-0000-0000-000000000003', 'p0000001-0000-0000-0000-000000000003', '097855123456', 'UPC-A'),
+    ('bar00001-0000-0000-0000-000000000004', 'p0000001-0000-0000-0000-000000000004', '097855654321', 'UPC-A');
+    INSERT INTO `product_reviews` (`id`, `product_id`, `user_id`, `rating`, `review_text`) VALUES
+    ('rev00001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000003', 5, 'Beras merah wangi dan pulen sekali, cocok untuk program diet sehat keluarga.'),
+    ('rev00001-0000-0000-0000-000000000002', 'p0000001-0000-0000-0000-000000000002', 'u0000001-0000-0000-0000-000000000004', 5, 'Aroma citrus kopi Kintamani terasa sangat khas saat diseduh V60 pagi hari.'),
+    ('rev00001-0000-0000-0000-000000000003', 'p0000001-0000-0000-0000-000000000003', 'u0000001-0000-0000-0000-000000000003', 4, 'Klik mouse benar-benar senyap, nyaman digunakan di kafe.');
+
+    SET FOREIGN_KEY_CHECKS = 1;
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: promotion-config
+  namespace: supermart-k8s
+  labels:
+    app: promotion-service
+    part-of: supermart
+data:
+  MYSQL_HOST: "promotion-db-svc"
+  MYSQL_DATABASE: "promotion_db"
+  MYSQL_USER: "promotion_user"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: promotion-db-schema
+  namespace: supermart-k8s
+  labels:
+    app: promotion-db
+    part-of: supermart
+data:
+  10-schema.sql: |
+    -- File ini DIHASILKAN oleh scripts/split_db.py. Jangan diedit manual.
+    CREATE DATABASE IF NOT EXISTS `promotion_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    USE `promotion_db`;
+    SET FOREIGN_KEY_CHECKS = 0;
+
+    -- ===== Tabel milik promotion-service =====
+    CREATE TABLE IF NOT EXISTS `promotions` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `promo_code` VARCHAR(50) NOT NULL UNIQUE,
+        `promo_name` VARCHAR(150) NOT NULL,
+        `start_date` DATETIME NOT NULL,
+        `end_date` DATETIME NOT NULL,
+        `is_active` TINYINT(1) DEFAULT 1
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `promotion_rules` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `promotion_id` VARCHAR(36) NOT NULL,
+        `min_purchase_amount` DECIMAL(15,2) DEFAULT 0.00,
+        `discount_percentage` DECIMAL(5,2) DEFAULT 0.00,
+        `max_discount_cap` DECIMAL(15,2) NULL,
+        FOREIGN KEY (`promotion_id`) REFERENCES `promotions`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `discount_tiers` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `promotion_id` VARCHAR(36) NOT NULL,
+        `tier_level` INT NOT NULL,
+        `tier_discount_percent` DECIMAL(5,2) NOT NULL,
+        FOREIGN KEY (`promotion_id`) REFERENCES `promotions`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `vouchers` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `voucher_code` VARCHAR(50) NOT NULL UNIQUE,
+        `voucher_value` DECIMAL(15,2) NOT NULL,
+        `quota_limit` INT NOT NULL DEFAULT 100,
+        `quota_used` INT NOT NULL DEFAULT 0,
+        `expires_at` DATETIME NOT NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `voucher_usages` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `voucher_id` VARCHAR(36) NOT NULL,
+        `user_id` VARCHAR(36) NOT NULL,
+        `order_id` VARCHAR(36) NOT NULL,
+        `used_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`voucher_id`) REFERENCES `vouchers`(`id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `voucher_customer_eligibilities` (
+        `voucher_id` VARCHAR(36) NOT NULL,
+        `user_id` VARCHAR(36) NOT NULL,
+        PRIMARY KEY (`voucher_id`, `user_id`),
+        FOREIGN KEY (`voucher_id`) REFERENCES `vouchers`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `coupons` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `coupon_serial` VARCHAR(64) NOT NULL UNIQUE,
+        `is_redeemed` TINYINT(1) DEFAULT 0
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `bundle_packages` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `package_name` VARCHAR(150) NOT NULL,
+        `package_price` DECIMAL(15,2) NOT NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `bundle_items` (
+        `bundle_id` VARCHAR(36) NOT NULL,
+        `product_id` VARCHAR(36) NOT NULL,
+        `quantity` INT NOT NULL DEFAULT 1,
+        PRIMARY KEY (`bundle_id`, `product_id`),
+        FOREIGN KEY (`bundle_id`) REFERENCES `bundle_packages`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `loyalty_points` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `user_id` VARCHAR(36) NOT NULL UNIQUE,
+        `current_points` INT DEFAULT 0
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `point_transactions` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `loyalty_point_id` VARCHAR(36) NOT NULL,
+        `points` INT NOT NULL,
+        `point_type` ENUM('EARNED', 'REDEEMED') NOT NULL,
+        `reference_order_id` VARCHAR(36) NULL,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`loyalty_point_id`) REFERENCES `loyalty_points`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `point_redemptions` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `user_id` VARCHAR(36) NOT NULL,
+        `reward_name` VARCHAR(150) NOT NULL,
+        `points_deducted` INT NOT NULL,
+        `redeemed_at` DATETIME DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `cashback_programs` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `program_name` VARCHAR(150) NOT NULL,
+        `cashback_percentage` DECIMAL(5,2) NOT NULL,
+        `max_cashback_amount` DECIMAL(15,2) NOT NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `flash_sales` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `product_id` VARCHAR(36) NOT NULL,
+        `flash_price` DECIMAL(15,2) NOT NULL,
+        `allocated_stock` INT NOT NULL,
+        `starts_at` DATETIME NOT NULL,
+        `ends_at` DATETIME NOT NULL
+    ) ENGINE=InnoDB;
+
+    -- ===== Replika baca-saja (disinkronkan dari service pemilik, JANGAN ditulis oleh service ini) =====
+    CREATE TABLE IF NOT EXISTS `products` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `sku` VARCHAR(64) NOT NULL UNIQUE,
+        `title` VARCHAR(255) NOT NULL,
+        `description` TEXT NULL,
+        `base_price` DECIMAL(15,2) NOT NULL,
+        `brand_id` VARCHAR(36) NULL,
+        `weight_gram` INT NOT NULL DEFAULT 0,
+        `is_published` TINYINT(1) DEFAULT 1,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `product_images` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `product_id` VARCHAR(36) NOT NULL,
+        `image_url` VARCHAR(500) NOT NULL,
+        `is_primary` TINYINT(1) DEFAULT 0,
+        `display_order` INT DEFAULT 0
+    ) ENGINE=InnoDB;
+
+    -- ===== Tabel pendukung event (idempotensi + outbox) =====
+    CREATE TABLE IF NOT EXISTS `processed_events` (
+        `consumer_name` VARCHAR(100) NOT NULL,
+        `event_id`      VARCHAR(36)  NOT NULL,
+        `event_type`    VARCHAR(100) NOT NULL,
+        `processed_at`  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`consumer_name`, `event_id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `outbox_events` (
+        `id`             VARCHAR(36)  PRIMARY KEY,
+        `aggregate_type` VARCHAR(50)  NOT NULL,
+        `aggregate_id`   VARCHAR(36)  NOT NULL,
+        `event_type`     VARCHAR(100) NOT NULL,
+        `routing_key`    VARCHAR(255) NOT NULL,
+        `payload`        JSON         NOT NULL,
+        `created_at`     DATETIME(3)  DEFAULT CURRENT_TIMESTAMP(3),
+        `published_at`   DATETIME(3)  NULL,
+        INDEX `idx_outbox_unpublished` (`published_at`, `created_at`)
+    ) ENGINE=InnoDB;
+
+    -- ===== Data awal (seed) =====
+    INSERT INTO `promotions` (`id`, `promo_code`, `promo_name`, `start_date`, `end_date`, `is_active`) VALUES
+    ('pro00001-0000-0000-0000-000000000001', 'SEMBARANG-SEPT', 'Promo Merdeka Belanja Sembako', '2026-09-01 00:00:00', '2026-09-30 23:59:59', 1),
+    ('pro00001-0000-0000-0000-000000000002', 'TECHFEST-2026', 'Festival Perangkat Kerja & Rumah', '2026-09-01 00:00:00', '2026-10-15 23:59:59', 1);
+    INSERT INTO `promotion_rules` (`id`, `promotion_id`, `min_purchase_amount`, `discount_percentage`, `max_discount_cap`) VALUES
+    ('pr000001-0000-0000-0000-000000000001', 'pro00001-0000-0000-0000-000000000001', 100000.00, 10.00, 25000.00),
+    ('pr000001-0000-0000-0000-000000000002', 'pro00001-0000-0000-0000-000000000002', 300000.00, 15.00, 50000.00);
+    INSERT INTO `vouchers` (`id`, `voucher_code`, `voucher_value`, `quota_limit`, `quota_used`, `expires_at`) VALUES
+    ('v0000001-0000-0000-0000-000000000001', 'BALISEHAT20', 20000.00, 500, 48, '2027-12-31 23:59:59'),
+    ('v0000001-0000-0000-0000-000000000002', 'TECHFEST50', 50000.00, 100, 12, '2027-12-31 23:59:59'),
+    ('v0000001-0000-0000-0000-000000000003', 'GRATISONGKIR', 15000.00, 1000, 120, '2027-12-31 23:59:59'),
+    ('v0000001-0000-0000-0000-000000000004', 'WELCOME10', 10000.00, 2000, 85, '2027-12-31 23:59:59');
+    INSERT INTO `voucher_usages` (`id`, `voucher_id`, `user_id`, `order_id`) VALUES
+    ('vu000001-0000-0000-0000-000000000001', 'v0000001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000003', 'ord00001-0000-0000-0000-000000000001');
+    INSERT INTO `loyalty_points` (`id`, `user_id`, `current_points`) VALUES
+    ('loy00001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000003', 280),
+    ('loy00001-0000-0000-0000-000000000002', 'u0000001-0000-0000-0000-000000000004', 520);
+    INSERT INTO `point_transactions` (`id`, `loyalty_point_id`, `points`, `point_type`, `reference_order_id`) VALUES
+    ('ptx00001-0000-0000-0000-000000000001', 'loy00001-0000-0000-0000-000000000001', 280, 'EARNED', 'ord00001-0000-0000-0000-000000000001');
+    INSERT INTO `flash_sales` (`id`, `product_id`, `flash_price`, `allocated_stock`, `starts_at`, `ends_at`) VALUES
+    ('fs000001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000003', 149000.00, 30, '2026-09-05 12:00:00', '2026-09-10 18:00:00');
+
+    SET FOREIGN_KEY_CHECKS = 1;
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-config
+  namespace: supermart-k8s
+  labels:
+    app: rabbitmq
+    part-of: supermart
+data:
+  RABBITMQ_DEFAULT_VHOST: "/supermart"
+  RABBITMQ_NODENAME: "rabbit@rabbitmq"
+---
 
 #==================================================================================================
 # ANGGOTA 3 - INVENTORY  : inventory-service, procurement-service, notification-worker
@@ -961,4 +1439,780 @@ data:
 #==================================================================================================
 # ANGGOTA 4 - ORDER      : order-service, payment-service, logistics-service
 #==================================================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: order-config
+  namespace: supermart-k8s
+  labels:
+    app: order-service
+    part-of: supermart
+data:
+  MYSQL_HOST: "order-db-svc"
+  MYSQL_DATABASE: "order_db"
+  MYSQL_USER: "order_user"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: order-db-schema
+  namespace: supermart-k8s
+  labels:
+    app: order-db
+    part-of: supermart
+data:
+  10-schema.sql: |
+    -- File ini DIHASILKAN oleh scripts/split_db.py. Jangan diedit manual.
+    CREATE DATABASE IF NOT EXISTS `order_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    USE `order_db`;
+    SET FOREIGN_KEY_CHECKS = 0;
 
+    -- ===== Tabel milik order-service =====
+    CREATE TABLE IF NOT EXISTS `carts` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `user_id` VARCHAR(36) NOT NULL UNIQUE,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `cart_items` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `cart_id` VARCHAR(36) NOT NULL,
+        `product_id` VARCHAR(36) NOT NULL,
+        `quantity` INT NOT NULL DEFAULT 1,
+        FOREIGN KEY (`cart_id`) REFERENCES `carts`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `order_statuses` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `status_code` VARCHAR(32) NOT NULL UNIQUE,
+        `status_name` VARCHAR(100) NOT NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `orders` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_number` VARCHAR(64) NOT NULL UNIQUE,
+        `customer_id` VARCHAR(36) NOT NULL,
+        `shipping_address_id` VARCHAR(36) NOT NULL,
+        `order_status_id` VARCHAR(36) NOT NULL,
+        `warehouse_id` VARCHAR(36) NOT NULL,
+        `total_gross_amount` DECIMAL(15,2) NOT NULL,
+        `discount_amount` DECIMAL(15,2) DEFAULT 0.00,
+        `tax_amount` DECIMAL(15,2) DEFAULT 0.00,
+        `shipping_fee` DECIMAL(15,2) NOT NULL,
+        `total_net_amount` DECIMAL(15,2) NOT NULL,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`order_status_id`) REFERENCES `order_statuses`(`id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `order_items` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_id` VARCHAR(36) NOT NULL,
+        `product_id` VARCHAR(36) NOT NULL,
+        `quantity` INT NOT NULL,
+        `unit_price` DECIMAL(15,2) NOT NULL,
+        `subtotal` DECIMAL(15,2) NOT NULL,
+        FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `order_status_histories` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_id` VARCHAR(36) NOT NULL,
+        `order_status_id` VARCHAR(36) NOT NULL,
+        `notes` TEXT NULL,
+        `changed_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE,
+        FOREIGN KEY (`order_status_id`) REFERENCES `order_statuses`(`id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `order_cancellations` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_id` VARCHAR(36) NOT NULL UNIQUE,
+        `cancelled_by_user_id` VARCHAR(36) NOT NULL,
+        `cancel_reason` TEXT NOT NULL,
+        `cancelled_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `order_discounts` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_id` VARCHAR(36) NOT NULL,
+        `discount_type` VARCHAR(50) NOT NULL,
+        `discount_value` DECIMAL(15,2) NOT NULL,
+        FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `order_tax_details` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_id` VARCHAR(36) NOT NULL,
+        `tax_name` VARCHAR(50) NOT NULL,
+        `tax_rate_percent` DECIMAL(5,2) NOT NULL,
+        `tax_calculated_amount` DECIMAL(15,2) NOT NULL,
+        FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `order_shipping_details` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_id` VARCHAR(36) NOT NULL UNIQUE,
+        `courier_name` VARCHAR(100) NOT NULL,
+        `tracking_number` VARCHAR(100) NULL,
+        `shipping_cost` DECIMAL(15,2) NOT NULL,
+        FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `checkout_sessions` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `user_id` VARCHAR(36) NOT NULL,
+        `session_payload` JSON NOT NULL,
+        `expires_at` DATETIME NOT NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `sales_quotes` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `quote_number` VARCHAR(64) NOT NULL UNIQUE,
+        `customer_id` VARCHAR(36) NOT NULL,
+        `total_amount` DECIMAL(15,2) NOT NULL,
+        `valid_until` DATE NOT NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `sales_quote_items` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `quote_id` VARCHAR(36) NOT NULL,
+        `product_id` VARCHAR(36) NOT NULL,
+        `quantity` INT NOT NULL,
+        `quoted_price` DECIMAL(15,2) NOT NULL,
+        FOREIGN KEY (`quote_id`) REFERENCES `sales_quotes`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `split_orders` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `parent_order_id` VARCHAR(36) NOT NULL,
+        `child_order_id` VARCHAR(36) NOT NULL,
+        `split_reason` VARCHAR(255) NULL,
+        FOREIGN KEY (`parent_order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE,
+        FOREIGN KEY (`child_order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `preorders` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_id` VARCHAR(36) NOT NULL UNIQUE,
+        `expected_availability_date` DATE NOT NULL,
+        FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `order_notes` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_id` VARCHAR(36) NOT NULL,
+        `author_user_id` VARCHAR(36) NOT NULL,
+        `note_content` TEXT NOT NULL,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `order_audit_logs` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_id` VARCHAR(36) NOT NULL,
+        `action_taken` VARCHAR(100) NOT NULL,
+        `raw_changes` JSON NULL,
+        `timestamp` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `order_item_fulfillments` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_item_id` VARCHAR(36) NOT NULL,
+        `fulfilled_quantity` INT NOT NULL,
+        `fulfilled_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`order_item_id`) REFERENCES `order_items`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    -- ===== Replika baca-saja (disinkronkan dari service pemilik, JANGAN ditulis oleh service ini) =====
+    CREATE TABLE IF NOT EXISTS `products` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `sku` VARCHAR(64) NOT NULL UNIQUE,
+        `title` VARCHAR(255) NOT NULL,
+        `description` TEXT NULL,
+        `base_price` DECIMAL(15,2) NOT NULL,
+        `brand_id` VARCHAR(36) NULL,
+        `weight_gram` INT NOT NULL DEFAULT 0,
+        `is_published` TINYINT(1) DEFAULT 1,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `product_images` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `product_id` VARCHAR(36) NOT NULL,
+        `image_url` VARCHAR(500) NOT NULL,
+        `is_primary` TINYINT(1) DEFAULT 0,
+        `display_order` INT DEFAULT 0
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `users` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `email` VARCHAR(255) NOT NULL UNIQUE,
+        `full_name` VARCHAR(150) NOT NULL,
+        `phone_number` VARCHAR(30) NULL,
+        `is_active` TINYINT(1) DEFAULT 1,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `user_addresses` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `user_id` VARCHAR(36) NOT NULL,
+        `address_label` VARCHAR(50) NOT NULL,
+        `recipient_name` VARCHAR(150) NOT NULL,
+        `phone_number` VARCHAR(30) NOT NULL,
+        `street_address` TEXT NOT NULL,
+        `city` VARCHAR(100) NOT NULL,
+        `province` VARCHAR(100) NOT NULL,
+        `postal_code` VARCHAR(20) NOT NULL,
+        `latitude` DECIMAL(10, 8) NULL,
+        `longitude` DECIMAL(11, 8) NULL,
+        `is_primary` TINYINT(1) DEFAULT 0
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `warehouses` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `warehouse_code` VARCHAR(50) NOT NULL UNIQUE,
+        `warehouse_name` VARCHAR(150) NOT NULL,
+        `address` TEXT NOT NULL,
+        `city` VARCHAR(100) NOT NULL
+    ) ENGINE=InnoDB;
+
+    -- ===== Tabel pendukung event (idempotensi + outbox) =====
+    CREATE TABLE IF NOT EXISTS `processed_events` (
+        `consumer_name` VARCHAR(100) NOT NULL,
+        `event_id`      VARCHAR(36)  NOT NULL,
+        `event_type`    VARCHAR(100) NOT NULL,
+        `processed_at`  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`consumer_name`, `event_id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `outbox_events` (
+        `id`             VARCHAR(36)  PRIMARY KEY,
+        `aggregate_type` VARCHAR(50)  NOT NULL,
+        `aggregate_id`   VARCHAR(36)  NOT NULL,
+        `event_type`     VARCHAR(100) NOT NULL,
+        `routing_key`    VARCHAR(255) NOT NULL,
+        `payload`        JSON         NOT NULL,
+        `created_at`     DATETIME(3)  DEFAULT CURRENT_TIMESTAMP(3),
+        `published_at`   DATETIME(3)  NULL,
+        INDEX `idx_outbox_unpublished` (`published_at`, `created_at`)
+    ) ENGINE=InnoDB;
+
+    -- ===== Data awal (seed) =====
+    INSERT INTO `order_statuses` (`id`, `status_code`, `status_name`) VALUES
+    ('os000001-0000-0000-0000-000000000001', 'AWAITING_PAYMENT', 'Menunggu Pembayaran'),
+    ('os000001-0000-0000-0000-000000000002', 'PROCESSING', 'Pembayaran Lunas, Sedang Dikemas'),
+    ('os000001-0000-0000-0000-000000000003', 'SHIPPED', 'Pesanan Telah Diserahkan ke Kurir'),
+    ('os000001-0000-0000-0000-000000000004', 'COMPLETED', 'Pesanan Selesai Diterima'),
+    ('os000001-0000-0000-0000-000000000005', 'CANCELLED', 'Pesanan Dibatalkan');
+    INSERT INTO `carts` (`id`, `user_id`) VALUES
+    ('cart0001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000008');
+    INSERT INTO `cart_items` (`id`, `cart_id`, `product_id`, `quantity`) VALUES
+    ('ci000001-0000-0000-0000-000000000001', 'cart0001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000002', 2),
+    ('ci000001-0000-0000-0000-000000000002', 'cart0001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000005', 1);
+    INSERT INTO `orders` (
+        `id`, `order_number`, `customer_id`, `shipping_address_id`, `order_status_id`, `warehouse_id`, 
+        `total_gross_amount`, `discount_amount`, `tax_amount`, `shipping_fee`, `total_net_amount`, `created_at`
+    ) VALUES (
+        'ord00001-0000-0000-0000-000000000001', 'ORD-2026-0901-001', 
+        'u0000001-0000-0000-0000-000000000003', 'a0000001-0000-0000-0000-000000000001', 
+        'os000001-0000-0000-0000-000000000004', 'w0000001-0000-0000-0000-000000000001',
+        258000.00, 20000.00, 26180.00, 15000.00, 279180.00, '2026-09-01 09:30:00'
+    );
+    INSERT INTO `order_items` (`id`, `order_id`, `product_id`, `quantity`, `unit_price`, `subtotal`) VALUES
+    ('oi000001-0000-0000-0000-000000000001', 'ord00001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000001', 2, 95000.00, 190000.00),
+    ('oi000001-0000-0000-0000-000000000002', 'ord00001-0000-0000-0000-000000000001', 'p0000001-0000-0000-0000-000000000002', 1, 68000.00, 68000.00);
+    INSERT INTO `order_status_histories` (`id`, `order_id`, `order_status_id`, `notes`) VALUES
+    ('osh00001-0000-0000-0000-000000000001', 'ord00001-0000-0000-0000-000000000001', 'os000001-0000-0000-0000-000000000001', 'Pesanan dibuat pelanggan'),
+    ('osh00001-0000-0000-0000-000000000002', 'ord00001-0000-0000-0000-000000000001', 'os000001-0000-0000-0000-000000000002', 'Pembayaran QRIS lunas diverifikasi'),
+    ('osh00001-0000-0000-0000-000000000003', 'ord00001-0000-0000-0000-000000000001', 'os000001-0000-0000-0000-000000000003', 'Barang dipickup kurir GoSend'),
+    ('osh00001-0000-0000-0000-000000000004', 'ord00001-0000-0000-0000-000000000001', 'os000001-0000-0000-0000-000000000004', 'Pesanan sukses sampai di alamat');
+    INSERT INTO `orders` (
+        `id`, `order_number`, `customer_id`, `shipping_address_id`, `order_status_id`, `warehouse_id`, 
+        `total_gross_amount`, `discount_amount`, `tax_amount`, `shipping_fee`, `total_net_amount`, `created_at`
+    ) VALUES (
+        'ord00001-0000-0000-0000-000000000002', 'ORD-2026-0902-002', 
+        'u0000001-0000-0000-0000-000000000004', 'a0000001-0000-0000-0000-000000000003', 
+        'os000001-0000-0000-0000-000000000001', 'w0000001-0000-0000-0000-000000000002',
+        459000.00, 50000.00, 44990.00, 22000.00, 475990.00, '2026-09-02 14:15:00'
+    );
+    INSERT INTO `order_items` (`id`, `order_id`, `product_id`, `quantity`, `unit_price`, `subtotal`) VALUES
+    ('oi000001-0000-0000-0000-000000000003', 'ord00001-0000-0000-0000-000000000002', 'p0000001-0000-0000-0000-000000000004', 1, 459000.00, 459000.00);
+    INSERT INTO `orders` (
+        `id`, `order_number`, `customer_id`, `shipping_address_id`, `order_status_id`, `warehouse_id`, 
+        `total_gross_amount`, `discount_amount`, `tax_amount`, `shipping_fee`, `total_net_amount`, `created_at`
+    ) VALUES (
+        'ord00001-0000-0000-0000-000000000003', 'ORD-2026-0903-003', 
+        'u0000001-0000-0000-0000-000000000004', 'a0000001-0000-0000-0000-000000000003', 
+        'os000001-0000-0000-0000-000000000002', 'w0000001-0000-0000-0000-000000000002',
+        179000.00, 0.00, 19690.00, 12000.00, 210690.00, '2026-09-03 10:00:00'
+    );
+    INSERT INTO `order_items` (`id`, `order_id`, `product_id`, `quantity`, `unit_price`, `subtotal`) VALUES
+    ('oi000001-0000-0000-0000-000000000004', 'ord00001-0000-0000-0000-000000000003', 'p0000001-0000-0000-0000-000000000003', 1, 179000.00, 179000.00);
+    INSERT INTO `orders` (
+        `id`, `order_number`, `customer_id`, `shipping_address_id`, `order_status_id`, `warehouse_id`, 
+        `total_gross_amount`, `discount_amount`, `tax_amount`, `shipping_fee`, `total_net_amount`, `created_at`
+    ) VALUES (
+        'ord00001-0000-0000-0000-000000000004', 'ORD-2026-0904-004', 
+        'u0000001-0000-0000-0000-000000000008', 'a0000001-0000-0000-0000-000000000004', 
+        'os000001-0000-0000-0000-000000000005', 'w0000001-0000-0000-0000-000000000002',
+        68000.00, 0.00, 7480.00, 14000.00, 89480.00, '2026-09-04 11:20:00'
+    );
+    INSERT INTO `order_cancellations` (`id`, `order_id`, `cancel_reason`, `cancelled_by_user_id`) VALUES
+    ('cnl00001-0000-0000-0000-000000000001', 'ord00001-0000-0000-0000-000000000004', 'Salah memilih alamat pengiriman, order ulang', 'u0000001-0000-0000-0000-000000000008');
+    INSERT INTO `order_shipping_details` (`id`, `order_id`, `courier_name`, `tracking_number`, `shipping_cost`) VALUES
+    ('osd00001-0000-0000-0000-000000000001', 'ord00001-0000-0000-0000-000000000001', 'GoSend Instant', 'GOSEND-DPS-883192', 15000.00),
+    ('osd00001-0000-0000-0000-000000000002', 'ord00001-0000-0000-0000-000000000003', 'JNE Reguler', 'JNE-CGK-990112', 12000.00);
+    INSERT INTO `order_notes` (`id`, `order_id`, `author_user_id`, `note_content`) VALUES
+    ('not00001-0000-0000-0000-000000000001', 'ord00001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000003', 'Tolong titip di pos sekuriti jika rumah kosong.');
+
+    SET FOREIGN_KEY_CHECKS = 1;
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payment-config
+  namespace: supermart-k8s
+  labels:
+    app: payment-service
+    part-of: supermart
+data:
+  MYSQL_HOST: "payment-db-svc"
+  MYSQL_DATABASE: "payment_db"
+  MYSQL_USER: "payment_user"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payment-db-schema
+  namespace: supermart-k8s
+  labels:
+    app: payment-db
+    part-of: supermart
+data:
+  10-schema.sql: |
+    -- File ini DIHASILKAN oleh scripts/split_db.py. Jangan diedit manual.
+    CREATE DATABASE IF NOT EXISTS `payment_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    USE `payment_db`;
+    SET FOREIGN_KEY_CHECKS = 0;
+
+    -- ===== Tabel milik payment-service =====
+    CREATE TABLE IF NOT EXISTS `payment_methods` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `method_code` VARCHAR(50) NOT NULL UNIQUE,
+        `method_name` VARCHAR(100) NOT NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `payment_gateways` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `gateway_name` VARCHAR(100) NOT NULL,
+        `api_endpoint` VARCHAR(255) NOT NULL,
+        `is_active` TINYINT(1) DEFAULT 1
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `payment_invoices` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `invoice_number` VARCHAR(64) NOT NULL UNIQUE,
+        `order_id` VARCHAR(36) NOT NULL,
+        `customer_id` VARCHAR(36) NOT NULL,
+        `amount` DECIMAL(15,2) NOT NULL,
+        `payment_status` ENUM('UNPAID', 'PAID', 'EXPIRED', 'CANCELLED') DEFAULT 'UNPAID',
+        `due_date` DATETIME NOT NULL,
+        `paid_at` DATETIME NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `payment_transactions` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `invoice_id` VARCHAR(36) NOT NULL,
+        `payment_method_id` VARCHAR(36) NOT NULL,
+        `gateway_id` VARCHAR(36) NULL,
+        `transaction_reference` VARCHAR(100) NOT NULL UNIQUE,
+        `amount_paid` DECIMAL(15,2) NOT NULL,
+        `status` ENUM('PENDING', 'SUCCESS', 'FAILED') DEFAULT 'PENDING',
+        `transaction_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`invoice_id`) REFERENCES `payment_invoices`(`id`) ON DELETE CASCADE,
+        FOREIGN KEY (`payment_method_id`) REFERENCES `payment_methods`(`id`),
+        FOREIGN KEY (`gateway_id`) REFERENCES `payment_gateways`(`id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `payment_callbacks` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `gateway_id` VARCHAR(36) NOT NULL,
+        `payload` JSON NOT NULL,
+        `received_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`gateway_id`) REFERENCES `payment_gateways`(`id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `refunds` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `refund_number` VARCHAR(64) NOT NULL UNIQUE,
+        `order_id` VARCHAR(36) NOT NULL,
+        `requested_by_user_id` VARCHAR(36) NOT NULL,
+        `total_refund_amount` DECIMAL(15,2) NOT NULL,
+        `refund_status` ENUM('PENDING', 'APPROVED', 'REJECTED', 'COMPLETED') DEFAULT 'PENDING',
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `refund_items` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `refund_id` VARCHAR(36) NOT NULL,
+        `order_item_id` VARCHAR(36) NOT NULL,
+        `quantity` INT NOT NULL,
+        `refund_subtotal` DECIMAL(15,2) NOT NULL,
+        FOREIGN KEY (`refund_id`) REFERENCES `refunds`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `refund_transactions` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `refund_id` VARCHAR(36) NOT NULL,
+        `transaction_reference` VARCHAR(100) NOT NULL,
+        `disbursed_amount` DECIMAL(15,2) NOT NULL,
+        `disbursed_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`refund_id`) REFERENCES `refunds`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `escrow_accounts` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_id` VARCHAR(36) NOT NULL UNIQUE,
+        `held_amount` DECIMAL(15,2) NOT NULL,
+        `is_released` TINYINT(1) DEFAULT 0
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `store_credits` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `user_id` VARCHAR(36) NOT NULL UNIQUE,
+        `balance` DECIMAL(15,2) DEFAULT 0.00
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `credit_transactions` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `store_credit_id` VARCHAR(36) NOT NULL,
+        `amount` DECIMAL(15,2) NOT NULL,
+        `transaction_type` ENUM('CREDIT', 'DEBIT') NOT NULL,
+        `description` VARCHAR(255) NULL,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`store_credit_id`) REFERENCES `store_credits`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `disbursement_ledgers` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `disbursement_reference` VARCHAR(64) NOT NULL UNIQUE,
+        `amount` DECIMAL(15,2) NOT NULL,
+        `recipient_bank_code` VARCHAR(30) NOT NULL,
+        `recipient_account_number` VARCHAR(50) NOT NULL,
+        `status` ENUM('PENDING', 'PROCESSED', 'FAILED') DEFAULT 'PENDING'
+    ) ENGINE=InnoDB;
+
+    -- ===== Replika baca-saja (disinkronkan dari service pemilik, JANGAN ditulis oleh service ini) =====
+    CREATE TABLE IF NOT EXISTS `orders` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_number` VARCHAR(64) NOT NULL UNIQUE,
+        `customer_id` VARCHAR(36) NOT NULL,
+        `shipping_address_id` VARCHAR(36) NOT NULL,
+        `order_status_id` VARCHAR(36) NOT NULL,
+        `warehouse_id` VARCHAR(36) NOT NULL,
+        `total_gross_amount` DECIMAL(15,2) NOT NULL,
+        `discount_amount` DECIMAL(15,2) DEFAULT 0.00,
+        `tax_amount` DECIMAL(15,2) DEFAULT 0.00,
+        `shipping_fee` DECIMAL(15,2) NOT NULL,
+        `total_net_amount` DECIMAL(15,2) NOT NULL,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `users` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `email` VARCHAR(255) NOT NULL UNIQUE,
+        `full_name` VARCHAR(150) NOT NULL,
+        `phone_number` VARCHAR(30) NULL,
+        `is_active` TINYINT(1) DEFAULT 1,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+
+    -- ===== Tabel pendukung event (idempotensi + outbox) =====
+    CREATE TABLE IF NOT EXISTS `processed_events` (
+        `consumer_name` VARCHAR(100) NOT NULL,
+        `event_id`      VARCHAR(36)  NOT NULL,
+        `event_type`    VARCHAR(100) NOT NULL,
+        `processed_at`  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`consumer_name`, `event_id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `outbox_events` (
+        `id`             VARCHAR(36)  PRIMARY KEY,
+        `aggregate_type` VARCHAR(50)  NOT NULL,
+        `aggregate_id`   VARCHAR(36)  NOT NULL,
+        `event_type`     VARCHAR(100) NOT NULL,
+        `routing_key`    VARCHAR(255) NOT NULL,
+        `payload`        JSON         NOT NULL,
+        `created_at`     DATETIME(3)  DEFAULT CURRENT_TIMESTAMP(3),
+        `published_at`   DATETIME(3)  NULL,
+        INDEX `idx_outbox_unpublished` (`published_at`, `created_at`)
+    ) ENGINE=InnoDB;
+
+    -- ===== Data awal (seed) =====
+    INSERT INTO `payment_gateways` (`id`, `gateway_name`, `api_endpoint`, `is_active`) VALUES
+    ('gw000001-0000-0000-0000-000000000001', 'Midtrans Snap Simulator', 'https://app.sandbox.midtrans.com/snap/v1', 1),
+    ('gw000001-0000-0000-0000-000000000002', 'Xendit Invoice Simulator', 'https://api.xendit.co/v2/invoices', 1);
+    INSERT INTO `payment_methods` (`id`, `method_code`, `method_name`) VALUES
+    ('pm000001-0000-0000-0000-000000000001', 'QRIS', 'QRIS Dinamis (Gopay/OVO/ShopeePay/BCA)'),
+    ('pm000001-0000-0000-0000-000000000002', 'BCA_VA', 'BCA Virtual Account'),
+    ('pm000001-0000-0000-0000-000000000003', 'MANDIRI_VA', 'Mandiri Virtual Account'),
+    ('pm000001-0000-0000-0000-000000000004', 'STORE_CREDIT', 'Nusantara Store Credit / Dompet');
+    INSERT INTO `payment_invoices` (`id`, `invoice_number`, `order_id`, `customer_id`, `amount`, `payment_status`, `due_date`, `paid_at`) VALUES
+    ('inv00001-0000-0000-0000-000000000001', 'INV-20260901-001', 'ord00001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000003', 279180.00, 'PAID', '2026-09-02 09:30:00', '2026-09-01 09:35:12'),
+    ('inv00001-0000-0000-0000-000000000002', 'INV-20260902-002', 'ord00001-0000-0000-0000-000000000002', 'u0000001-0000-0000-0000-000000000004', 475990.00, 'UNPAID', '2026-09-03 14:15:00', NULL),
+    ('inv00001-0000-0000-0000-000000000003', 'INV-20260903-003', 'ord00001-0000-0000-0000-000000000003', 'u0000001-0000-0000-0000-000000000004', 210690.00, 'PAID', '2026-09-04 10:00:00', '2026-09-03 10:05:30');
+    INSERT INTO `payment_transactions` (`id`, `invoice_id`, `payment_method_id`, `gateway_id`, `transaction_reference`, `amount_paid`, `status`, `transaction_time`) VALUES
+    ('ptx00001-0000-0000-0000-000000000001', 'inv00001-0000-0000-0000-000000000001', 'pm000001-0000-0000-0000-000000000001', 'gw000001-0000-0000-0000-000000000001', 'TRX-QRIS-992817263', 279180.00, 'SUCCESS', '2026-09-01 09:35:12'),
+    ('ptx00001-0000-0000-0000-000000000002', 'inv00001-0000-0000-0000-000000000003', 'pm000001-0000-0000-0000-000000000002', 'gw000001-0000-0000-0000-000000000002', 'TRX-BCA-881928371', 210690.00, 'SUCCESS', '2026-09-03 10:05:30');
+    INSERT INTO `store_credits` (`id`, `user_id`, `balance`) VALUES
+    ('sc000001-0000-0000-0000-000000000001', 'u0000001-0000-0000-0000-000000000003', 150000.00),
+    ('sc000001-0000-0000-0000-000000000002', 'u0000001-0000-0000-0000-000000000004', 50000.00),
+    ('sc000001-0000-0000-0000-000000000003', 'u0000001-0000-0000-0000-000000000008', 25000.00);
+    INSERT INTO `credit_transactions` (`id`, `store_credit_id`, `amount`, `transaction_type`, `description`) VALUES
+    ('ctx00001-0000-0000-0000-000000000001', 'sc000001-0000-0000-0000-000000000001', 150000.00, 'CREDIT', 'Topup saldo dompet retail');
+
+    SET FOREIGN_KEY_CHECKS = 1;
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: logistics-config
+  namespace: supermart-k8s
+  labels:
+    app: logistics-service
+    part-of: supermart
+data:
+  MYSQL_HOST: "logistics-db-svc"
+  MYSQL_DATABASE: "logistics_db"
+  MYSQL_USER: "logistics_user"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: logistics-db-schema
+  namespace: supermart-k8s
+  labels:
+    app: logistics-db
+    part-of: supermart
+data:
+  10-schema.sql: |
+    -- File ini DIHASILKAN oleh scripts/split_db.py. Jangan diedit manual.
+    CREATE DATABASE IF NOT EXISTS `logistics_db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    USE `logistics_db`;
+    SET FOREIGN_KEY_CHECKS = 0;
+
+    -- ===== Tabel milik logistics-service =====
+    CREATE TABLE IF NOT EXISTS `courier_partners` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `partner_code` VARCHAR(50) NOT NULL UNIQUE,
+        `partner_name` VARCHAR(100) NOT NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `courier_services` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `partner_id` VARCHAR(36) NOT NULL,
+        `service_name` VARCHAR(100) NOT NULL,
+        `estimated_days` VARCHAR(20) NOT NULL,
+        FOREIGN KEY (`partner_id`) REFERENCES `courier_partners`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `shipping_zones` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `zone_name` VARCHAR(100) NOT NULL UNIQUE,
+        `postal_code_prefix` VARCHAR(10) NOT NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `shipping_rates` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `courier_service_id` VARCHAR(36) NOT NULL,
+        `origin_zone_id` VARCHAR(36) NOT NULL,
+        `destination_zone_id` VARCHAR(36) NOT NULL,
+        `rate_per_kg` DECIMAL(15,2) NOT NULL,
+        FOREIGN KEY (`courier_service_id`) REFERENCES `courier_services`(`id`),
+        FOREIGN KEY (`origin_zone_id`) REFERENCES `shipping_zones`(`id`),
+        FOREIGN KEY (`destination_zone_id`) REFERENCES `shipping_zones`(`id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `vehicle_fleets` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `vehicle_plate_number` VARCHAR(30) NOT NULL UNIQUE,
+        `vehicle_type` ENUM('MOTORCYCLE', 'VAN', 'TRUCK') NOT NULL,
+        `capacity_kg` DECIMAL(8,2) NOT NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `courier_drivers` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `driver_name` VARCHAR(150) NOT NULL,
+        `license_number` VARCHAR(50) NOT NULL UNIQUE,
+        `phone_number` VARCHAR(30) NOT NULL,
+        `assigned_vehicle_id` VARCHAR(36) NULL,
+        FOREIGN KEY (`assigned_vehicle_id`) REFERENCES `vehicle_fleets`(`id`) ON DELETE SET NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `shipping_orders` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_id` VARCHAR(36) NOT NULL UNIQUE,
+        `courier_service_id` VARCHAR(36) NOT NULL,
+        `tracking_number` VARCHAR(100) NOT NULL UNIQUE,
+        `weight_kg` DECIMAL(8,2) NOT NULL,
+        `current_status` VARCHAR(50) DEFAULT 'MANIFESTED',
+        FOREIGN KEY (`courier_service_id`) REFERENCES `courier_services`(`id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `shipping_manifests` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `manifest_code` VARCHAR(64) NOT NULL UNIQUE,
+        `warehouse_id` VARCHAR(36) NOT NULL,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `delivery_runs` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `run_number` VARCHAR(64) NOT NULL UNIQUE,
+        `driver_id` VARCHAR(36) NOT NULL,
+        `run_date` DATE NOT NULL,
+        `status` ENUM('ASSIGNED', 'IN_TRANSIT', 'COMPLETED') DEFAULT 'ASSIGNED',
+        FOREIGN KEY (`driver_id`) REFERENCES `courier_drivers`(`id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `delivery_run_orders` (
+        `delivery_run_id` VARCHAR(36) NOT NULL,
+        `shipping_order_id` VARCHAR(36) NOT NULL,
+        PRIMARY KEY (`delivery_run_id`, `shipping_order_id`),
+        FOREIGN KEY (`delivery_run_id`) REFERENCES `delivery_runs`(`id`) ON DELETE CASCADE,
+        FOREIGN KEY (`shipping_order_id`) REFERENCES `shipping_orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `proof_of_deliveries` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `shipping_order_id` VARCHAR(36) NOT NULL UNIQUE,
+        `recipient_name` VARCHAR(150) NOT NULL,
+        `signature_image_url` VARCHAR(500) NULL,
+        `photo_proof_url` VARCHAR(500) NOT NULL,
+        `delivered_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`shipping_order_id`) REFERENCES `shipping_orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `shipping_tracking_logs` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `shipping_order_id` VARCHAR(36) NOT NULL,
+        `status_description` VARCHAR(255) NOT NULL,
+        `location` VARCHAR(100) NOT NULL,
+        `log_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (`shipping_order_id`) REFERENCES `shipping_orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `customs_declarations` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `shipping_order_id` VARCHAR(36) NOT NULL UNIQUE,
+        `declared_value` DECIMAL(15,2) NOT NULL,
+        `hs_code` VARCHAR(30) NOT NULL,
+        FOREIGN KEY (`shipping_order_id`) REFERENCES `shipping_orders`(`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB;
+
+    -- ===== Replika baca-saja (disinkronkan dari service pemilik, JANGAN ditulis oleh service ini) =====
+    CREATE TABLE IF NOT EXISTS `orders` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_number` VARCHAR(64) NOT NULL UNIQUE,
+        `customer_id` VARCHAR(36) NOT NULL,
+        `shipping_address_id` VARCHAR(36) NOT NULL,
+        `order_status_id` VARCHAR(36) NOT NULL,
+        `warehouse_id` VARCHAR(36) NOT NULL,
+        `total_gross_amount` DECIMAL(15,2) NOT NULL,
+        `discount_amount` DECIMAL(15,2) DEFAULT 0.00,
+        `tax_amount` DECIMAL(15,2) DEFAULT 0.00,
+        `shipping_fee` DECIMAL(15,2) NOT NULL,
+        `total_net_amount` DECIMAL(15,2) NOT NULL,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `order_shipping_details` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `order_id` VARCHAR(36) NOT NULL UNIQUE,
+        `courier_name` VARCHAR(100) NOT NULL,
+        `tracking_number` VARCHAR(100) NULL,
+        `shipping_cost` DECIMAL(15,2) NOT NULL
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `users` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `email` VARCHAR(255) NOT NULL UNIQUE,
+        `full_name` VARCHAR(150) NOT NULL,
+        `phone_number` VARCHAR(30) NULL,
+        `is_active` TINYINT(1) DEFAULT 1,
+        `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+        `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `user_addresses` (
+        `id` VARCHAR(36) PRIMARY KEY,
+        `user_id` VARCHAR(36) NOT NULL,
+        `address_label` VARCHAR(50) NOT NULL,
+        `recipient_name` VARCHAR(150) NOT NULL,
+        `phone_number` VARCHAR(30) NOT NULL,
+        `street_address` TEXT NOT NULL,
+        `city` VARCHAR(100) NOT NULL,
+        `province` VARCHAR(100) NOT NULL,
+        `postal_code` VARCHAR(20) NOT NULL,
+        `latitude` DECIMAL(10, 8) NULL,
+        `longitude` DECIMAL(11, 8) NULL,
+        `is_primary` TINYINT(1) DEFAULT 0
+    ) ENGINE=InnoDB;
+
+    -- ===== Tabel pendukung event (idempotensi + outbox) =====
+    CREATE TABLE IF NOT EXISTS `processed_events` (
+        `consumer_name` VARCHAR(100) NOT NULL,
+        `event_id`      VARCHAR(36)  NOT NULL,
+        `event_type`    VARCHAR(100) NOT NULL,
+        `processed_at`  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`consumer_name`, `event_id`)
+    ) ENGINE=InnoDB;
+
+    CREATE TABLE IF NOT EXISTS `outbox_events` (
+        `id`             VARCHAR(36)  PRIMARY KEY,
+        `aggregate_type` VARCHAR(50)  NOT NULL,
+        `aggregate_id`   VARCHAR(36)  NOT NULL,
+        `event_type`     VARCHAR(100) NOT NULL,
+        `routing_key`    VARCHAR(255) NOT NULL,
+        `payload`        JSON         NOT NULL,
+        `created_at`     DATETIME(3)  DEFAULT CURRENT_TIMESTAMP(3),
+        `published_at`   DATETIME(3)  NULL,
+        INDEX `idx_outbox_unpublished` (`published_at`, `created_at`)
+    ) ENGINE=InnoDB;
+
+    -- ===== Data awal (seed) =====
+    INSERT INTO `courier_partners` (`id`, `partner_code`, `partner_name`) VALUES
+    ('cp000001-0000-0000-0000-000000000001', 'JNE', 'Jalur Nugraha Ekakurir (JNE)'),
+    ('cp000001-0000-0000-0000-000000000002', 'GOSEND', 'GoSend Instant Fulfillment'),
+    ('cp000001-0000-0000-0000-000000000003', 'NUSANTARA_INTERNAL', 'Armada Logistik Nusantara Express');
+    INSERT INTO `courier_services` (`id`, `partner_id`, `service_name`, `estimated_days`) VALUES
+    ('cs000001-0000-0000-0000-000000000001', 'cp000001-0000-0000-0000-000000000001', 'JNE REG', '2-3 Hari'),
+    ('cs000001-0000-0000-0000-000000000002', 'cp000001-0000-0000-0000-000000000002', 'Instant Courier', '3 Jam'),
+    ('cs000001-0000-0000-0000-000000000003', 'cp000001-0000-0000-0000-000000000003', 'Same Day Delivery', '6 Jam');
+    INSERT INTO `shipping_zones` (`id`, `zone_name`, `postal_code_prefix`) VALUES
+    ('sz000001-0000-0000-0000-000000000001', 'DENPASAR_URBAN', '802'),
+    ('sz000001-0000-0000-0000-000000000002', 'JAKARTA_METRO', '12'),
+    ('sz000001-0000-0000-0000-000000000003', 'BANDUNG_CITY', '40');
+    INSERT INTO `shipping_rates` (`id`, `courier_service_id`, `origin_zone_id`, `destination_zone_id`, `rate_per_kg`) VALUES
+    ('sr000001-0000-0000-0000-000000000001', 'cs000001-0000-0000-0000-000000000002', 'sz000001-0000-0000-0000-000000000001', 'sz000001-0000-0000-0000-000000000001', 3000.00),
+    ('sr000001-0000-0000-0000-000000000002', 'cs000001-0000-0000-0000-000000000001', 'sz000001-0000-0000-0000-000000000002', 'sz000001-0000-0000-0000-000000000003', 11000.00);
+    INSERT INTO `vehicle_fleets` (`id`, `vehicle_plate_number`, `vehicle_type`, `capacity_kg`) VALUES
+    ('veh00001-0000-0000-0000-000000000001', 'B 9182 ABC', 'VAN', 800.00),
+    ('veh00001-0000-0000-0000-000000000002', 'DK 4501 XY', 'MOTORCYCLE', 60.00);
+    INSERT INTO `courier_drivers` (`id`, `driver_name`, `license_number`, `phone_number`, `assigned_vehicle_id`) VALUES
+    ('drv00001-0000-0000-0000-000000000001', 'Anto Pratama', 'SIM-C-88192831', '081888223344', 'veh00001-0000-0000-0000-000000000002');
+    INSERT INTO `shipping_orders` (`id`, `order_id`, `courier_service_id`, `tracking_number`, `weight_kg`, `current_status`) VALUES
+    ('so000001-0000-0000-0000-000000000001', 'ord00001-0000-0000-0000-000000000001', 'cs000001-0000-0000-0000-000000000002', 'GOSEND-DPS-883192', 5.25, 'DELIVERED'),
+    ('so000001-0000-0000-0000-000000000002', 'ord00001-0000-0000-0000-000000000003', 'cs000001-0000-0000-0000-000000000001', 'JNE-CGK-990112', 0.45, 'MANIFESTED');
+    INSERT INTO `proof_of_deliveries` (`id`, `shipping_order_id`, `recipient_name`, `photo_proof_url`, `delivered_time`) VALUES
+    ('pod00001-0000-0000-0000-000000000001', 'so000001-0000-0000-0000-000000000001', 'Wayan Putra (Diterima Langsung)', 'https://cdn.nusantara.com/pod/pod_ord001.jpg', '2026-09-01 11:45:00');
+    INSERT INTO `shipping_tracking_logs` (`id`, `shipping_order_id`, `status_description`, `location`, `log_time`) VALUES
+    ('stl00001-0000-0000-0000-000000000001', 'so000001-0000-0000-0000-000000000001', 'Pesanan diserahkan ke driver GoSend', 'Hub Denpasar Barat', '2026-09-01 10:10:00'),
+    ('stl00001-0000-0000-0000-000000000002', 'so000001-0000-0000-0000-000000000001', 'Driver dalam perjalanan ke alamat tujuan', 'Jl. Raya Puputan', '2026-09-01 10:45:00'),
+    ('stl00001-0000-0000-0000-000000000003', 'so000001-0000-0000-0000-000000000001', 'Paket berhasil diterima oleh Wayan Putra', 'Tanjung Bungkak Denpasar', '2026-09-01 11:45:00');
+
+    SET FOREIGN_KEY_CHECKS = 1;

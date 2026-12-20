@@ -37,6 +37,51 @@ spec:
 #==================================================================================================
 # ANGGOTA 2 - CATALOG    : catalog-service, promotion-service, RabbitMQ
 #==================================================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: catalog-db-pvc
+  namespace: supermart-k8s
+  labels:
+    app: catalog-db
+    part-of: supermart
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: promotion-db-pvc
+  namespace: supermart-k8s
+  labels:
+    app: promotion-db
+    part-of: supermart
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rabbitmq-pvc
+  namespace: supermart-k8s
+  labels:
+    app: rabbitmq
+    part-of: supermart
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
 
 #==================================================================================================
 # ANGGOTA 3 - INVENTORY  : inventory-service, procurement-service, notification-worker
@@ -93,4 +138,47 @@ spec:
 #==================================================================================================
 # ANGGOTA 4 - ORDER      : order-service, payment-service, logistics-service
 #==================================================================================================
-
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: order-db-pvc
+  namespace: supermart-k8s
+  labels:
+    app: order-db
+    part-of: supermart
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: payment-db-pvc
+  namespace: supermart-k8s
+  labels:
+    app: payment-db
+    part-of: supermart
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: logistics-db-pvc
+  namespace: supermart-k8s
+  labels:
+    app: logistics-db
+    part-of: supermart
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

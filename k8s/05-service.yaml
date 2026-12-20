@@ -95,6 +95,97 @@ spec:
 #==================================================================================================
 # ANGGOTA 2 - CATALOG    : catalog-service, promotion-service, RabbitMQ
 #==================================================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-db-svc
+  namespace: supermart-k8s
+  labels:
+    app: catalog-db
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: catalog-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-svc
+  namespace: supermart-k8s
+  labels:
+    app: catalog-service
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: catalog-service
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+    - name: grpc
+      port: 50051
+      targetPort: 50051
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: promotion-db-svc
+  namespace: supermart-k8s
+  labels:
+    app: promotion-db
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: promotion-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: promotion-svc
+  namespace: supermart-k8s
+  labels:
+    app: promotion-service
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: promotion-service
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-svc
+  namespace: supermart-k8s
+  labels:
+    app: rabbitmq
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+    - name: management
+      port: 15672
+      targetPort: 15672
+---
 
 #==================================================================================================
 # ANGGOTA 3 - INVENTORY  : inventory-service, procurement-service, notification-worker
@@ -193,4 +284,104 @@ spec:
 #==================================================================================================
 # ANGGOTA 4 - ORDER      : order-service, payment-service, logistics-service
 #==================================================================================================
-
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-db-svc
+  namespace: supermart-k8s
+  labels:
+    app: order-db
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: order-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-svc
+  namespace: supermart-k8s
+  labels:
+    app: order-service
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: order-service
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-db-svc
+  namespace: supermart-k8s
+  labels:
+    app: payment-db
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: payment-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-svc
+  namespace: supermart-k8s
+  labels:
+    app: payment-service
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: payment-service
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: logistics-db-svc
+  namespace: supermart-k8s
+  labels:
+    app: logistics-db
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: logistics-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: logistics-svc
+  namespace: supermart-k8s
+  labels:
+    app: logistics-service
+    part-of: supermart
+spec:
+  type: ClusterIP
+  selector:
+    app: logistics-service
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
