@@ -23,6 +23,7 @@ import (
 	"github.com/nusantara-supermart/backend/pkg/middleware"
 	"github.com/nusantara-supermart/backend/pkg/replica"
 	"github.com/nusantara-supermart/backend/pkg/response"
+	"github.com/nusantara-supermart/backend/pkg/telemetry"
 )
 
 // Service membungkus semua yang dibutuhkan satu proses microservice.
@@ -35,6 +36,8 @@ type Service struct {
 	Ctx  context.Context
 
 	stop context.CancelFunc
+
+	shutdownTelemetry func(context.Context) error
 }
 
 // Env membaca environment variable dengan nilai bawaan.
@@ -48,6 +51,11 @@ func Env(key, def string) string {
 // New menyiapkan konfigurasi, database (dengan retry), Fiber, dan endpoint /api/v1/health.
 func New(name string) *Service {
 	cfg := config.LoadConfig()
+
+	// Observabilitas: log JSON ber-trace_id, OpenTelemetry (OTLP -> Jaeger), dan /metrics privat di :9100
+	shutdownTelemetry := telemetry.Init(name)
+	telemetry.ServeMetrics(":9100")
+
 	log.Printf("[%s] Memulai service (mode %s, database %s)...", name, cfg.AppEnv, cfg.MySQLDatabase)
 
 	var db *sqlx.DB
@@ -69,6 +77,7 @@ func New(name string) *Service {
 		app.Use(logger.New())
 	}
 	app.Use(recover.New())
+	app.Use(telemetry.Middleware(name))
 	app.Use(middleware.SetupCORS(cfg))
 
 	api := app.Group("/api/v1")
@@ -85,7 +94,7 @@ func New(name string) *Service {
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	return &Service{Name: name, Cfg: cfg, DB: db, App: app, API: api, Ctx: ctx, stop: stop}
+	return &Service{Name: name, Cfg: cfg, DB: db, App: app, API: api, Ctx: ctx, stop: stop, shutdownTelemetry: shutdownTelemetry}
 }
 
 // ExportReplica membuka endpoint /internal/replica/:table untuk tabel milik service ini.
@@ -140,5 +149,10 @@ func (s *Service) Run() {
 		log.Printf("[%s] Server berhenti: %v", s.Name, err)
 	}
 	s.stop()
+	if s.shutdownTelemetry != nil {
+		flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_ = s.shutdownTelemetry(flushCtx)
+		cancel()
+	}
 	_ = s.DB.Close()
 }
