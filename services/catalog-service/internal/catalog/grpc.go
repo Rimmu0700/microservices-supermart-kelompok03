@@ -3,11 +3,14 @@ package catalog
 import (
 	"context"
 	"log"
+	"log/slog"
 	"math"
 	"net"
 
+	"github.com/nusantara-supermart/backend/pkg/telemetry"
 	catalogv1 "github.com/nusantara-supermart/backend/proto/catalog/v1"
 
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -36,13 +39,24 @@ func (s *GRPCServer) GetProduct(ctx context.Context, req *catalogv1.GetProductRe
 	if req.GetProductId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "product_id wajib diisi")
 	}
+	// Custom child span untuk kueri DB utama. SLOW_QUERY_MS (bawaan 0) = simulasi kueri lambat pada Tugas 8.
+	ctx, span := telemetry.Start(ctx, "catalog.db.get_product")
+	telemetry.SimulateDelay("SLOW_QUERY_MS")
 	list, err := s.svc.GetProductSummaries([]string{req.GetProductId()})
 	if err != nil {
+		telemetry.Fail(span, err)
+		span.End()
 		return nil, status.Errorf(codes.Internal, "gagal membaca produk: %v", err)
 	}
 	if len(list) == 0 {
-		return nil, status.Errorf(codes.NotFound, "produk %s tidak ditemukan", req.GetProductId())
+		notFound := status.Errorf(codes.NotFound, "produk %s tidak ditemukan", req.GetProductId())
+		telemetry.Fail(span, notFound)
+		span.End()
+		slog.WarnContext(ctx, "product_not_found", "product_id", req.GetProductId())
+		return nil, notFound
 	}
+	span.End()
+	slog.InfoContext(ctx, "product_found", "product_id", req.GetProductId())
 	return &catalogv1.GetProductResponse{Product: toProto(list[0])}, nil
 }
 
@@ -80,7 +94,11 @@ func ServeGRPC(addr string, svc Service) error {
 	if err != nil {
 		return err
 	}
-	g := grpc.NewServer()
+	g := grpc.NewServer(
+		// Server gRPC melanjutkan trace dari header traceparent milik pemanggil (Order)
+		grpc.StatsHandler(otelgrpc.NewServerHandler()),
+		grpc.ChainUnaryInterceptor(telemetry.GRPCMetrics("catalog-service")),
+	)
 	catalogv1.RegisterCatalogServiceServer(g, NewGRPCServer(svc))
 	log.Printf("Catalog gRPC server listening on %s", addr)
 	return g.Serve(lis)
