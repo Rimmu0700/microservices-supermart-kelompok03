@@ -7,6 +7,7 @@ import (
 
 	catalogv1 "github.com/nusantara-supermart/backend/proto/catalog/v1"
 
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -32,7 +33,10 @@ type grpcCatalogClient struct {
 // NewGRPCCatalogClient membuat klien gRPC ke catalog-service (alamat mis. "catalog-service:50051").
 // grpc.NewClient bersifat lazy: koneksi baru dibuat saat panggilan pertama.
 func NewGRPCCatalogClient(addr string) (CatalogClient, func() error, error) {
-	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(addr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
+	)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -42,8 +46,8 @@ func NewGRPCCatalogClient(addr string) (CatalogClient, func() error, error) {
 	}, conn.Close, nil
 }
 
-func (g *grpcCatalogClient) GetProduct(productID string) (*ProductInfo, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), g.timeout)
+func (g *grpcCatalogClient) GetProduct(ctx context.Context, productID string) (*ProductInfo, error) {
+	ctx, cancel := context.WithTimeout(ctx, g.timeout)
 	defer cancel()
 
 	res, err := g.client.GetProduct(ctx, &catalogv1.GetProductRequest{ProductId: productID})
