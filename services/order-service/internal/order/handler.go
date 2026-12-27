@@ -3,6 +3,7 @@ package order
 import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/nusantara-supermart/backend/pkg/response"
+	"github.com/nusantara-supermart/backend/pkg/telemetry"
 )
 
 // ownsOrder: pelanggan hanya boleh mengakses pesanannya sendiri (identitas dari X-User-ID via gateway);
@@ -49,7 +50,7 @@ func (h *Handler) AddToCart(c fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid request payload", err.Error())
 	}
 
-	if err := h.service.AddToCart(userID, req); err != nil {
+	if err := h.service.AddToCart(telemetry.Ctx(c), userID, req); err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "Failed to add to cart", err.Error())
 	}
 
@@ -90,7 +91,7 @@ func (h *Handler) Checkout(c fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "Invalid request payload", err.Error())
 	}
 
-	order, err := h.service.Checkout(userID, req)
+	order, err := h.service.Checkout(telemetry.Ctx(c), userID, req)
 	if err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "Checkout failed", err.Error())
 	}

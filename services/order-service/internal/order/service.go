@@ -1,23 +1,26 @@
 package order
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/nusantara-supermart/backend/internal/messaging"
+	"github.com/nusantara-supermart/backend/pkg/telemetry"
 )
 
 type Service interface {
 	GetCart(customerID string) (*Cart, error)
-	AddToCart(customerID string, req AddToCartRequest) error
+	AddToCart(ctx context.Context, customerID string, req AddToCartRequest) error
 	UpdateCartItem(itemID string, req UpdateCartItemRequest) error
 	RemoveCartItem(itemID string) error
-	Checkout(customerID string, req CheckoutRequest) (*Order, error)
+	Checkout(ctx context.Context, customerID string, req CheckoutRequest) (*Order, error)
 	GetOrders(customerID, userRole, statusID string) ([]Order, error)
 	GetOrderByID(id string) (*Order, []OrderItem, *OrderShippingDetail, []OrderStatusHistory, []OrderNote, error)
 	UpdateStatus(orderID, statusCode, notes string) error
@@ -28,7 +31,7 @@ type Service interface {
 
 // CatalogClient adalah kontrak Order -> Catalog (implementasi: gRPC, lihat catalog_client.go).
 type CatalogClient interface {
-	GetProduct(productID string) (*ProductInfo, error)
+	GetProduct(ctx context.Context, productID string) (*ProductInfo, error)
 }
 
 // StockClient adalah kontrak Order -> Inventory untuk melepas reservasi stok (implementasi: HTTP internal).
@@ -63,13 +66,21 @@ func (s *orderService) GetCart(customerID string) (*Cart, error) {
 	return cart, nil
 }
 
-func (s *orderService) AddToCart(customerID string, req AddToCartRequest) error {
+func (s *orderService) AddToCart(ctx context.Context, customerID string, req AddToCartRequest) (err error) {
+	ctx, span := telemetry.Start(ctx, "order.add_to_cart")
+	defer func() {
+		if err != nil {
+			telemetry.Fail(span, err)
+		}
+		span.End()
+	}()
+
 	if req.Quantity <= 0 {
 		return errors.New("quantity must be greater than zero")
 	}
 
 	// Order -> Catalog lewat gRPC: pastikan produk ada
-	prod, err := s.catalog.GetProduct(req.ProductID)
+	prod, err := s.catalog.GetProduct(ctx, req.ProductID)
 	if errors.Is(err, ErrProductNotFound) {
 		return errors.New("product does not exist")
 	}
@@ -120,7 +131,15 @@ func newTrackingNumber(courierName string) string {
 	return fmt.Sprintf("%s-%s-%04d", prefix, now.Format("20060102"), now.Unix()%10000)
 }
 
-func (s *orderService) Checkout(customerID string, req CheckoutRequest) (*Order, error) {
+func (s *orderService) Checkout(ctx context.Context, customerID string, req CheckoutRequest) (res *Order, err error) {
+	ctx, span := telemetry.Start(ctx, "order.checkout")
+	defer func() {
+		if err != nil {
+			telemetry.Fail(span, err)
+		}
+		span.End()
+	}()
+
 	cart, err := s.GetCart(customerID)
 	if err != nil || len(cart.Items) == 0 {
 		return nil, errors.New("cart is empty")
@@ -228,10 +247,18 @@ func (s *orderService) Checkout(customerID string, req CheckoutRequest) (*Order,
 		Payload:       payload,
 	}
 
-	// Save order + outbox event (atomik)
-	if err := s.repo.CreateOrder(newOrder, orderItems, shipping, outbox); err != nil {
-		return nil, fmt.Errorf("failed to create order: %w", err)
+	// Save order + outbox event (atomik) - custom span "db.create_order" (SLOW_DB_MS = simulasi lambat)
+	dbCtx, dbSpan := telemetry.Start(ctx, "db.create_order")
+	telemetry.SimulateDelay("SLOW_DB_MS")
+	dbErr := s.repo.CreateOrder(newOrder, orderItems, shipping, outbox)
+	if dbErr != nil {
+		telemetry.Fail(dbSpan, dbErr)
 	}
+	dbSpan.End()
+	if dbErr != nil {
+		return nil, fmt.Errorf("failed to create order: %w", dbErr)
+	}
+	slog.InfoContext(dbCtx, "order_created", "order_number", orderNumber, "items", len(orderItems))
 
 	// Clear cart
 	_ = s.repo.ClearCart(cart.ID)
