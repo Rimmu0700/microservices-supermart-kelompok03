@@ -1,8 +1,11 @@
 package inventory
 
 import (
+	"log/slog"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/nusantara-supermart/backend/pkg/response"
+	"github.com/nusantara-supermart/backend/pkg/telemetry"
 )
 
 type Handler struct {
@@ -15,10 +18,17 @@ func NewHandler(service Service) *Handler {
 
 func (h *Handler) GetStocks(c fiber.Ctx) error {
 	warehouseID := c.Query("warehouse_id")
+	// Custom child span untuk kueri DB stok
+	ctx, span := telemetry.Start(telemetry.Ctx(c), "inventory.db.get_stocks")
+	telemetry.SimulateDelay("SLOW_QUERY_MS")
 	stocks, err := h.service.GetStocks(warehouseID)
 	if err != nil {
+		telemetry.Fail(span, err)
+		span.End()
 		return response.Error(c, fiber.StatusInternalServerError, "Failed to fetch stocks", err.Error())
 	}
+	span.End()
+	slog.InfoContext(ctx, "stocks_retrieved", "warehouse_id", warehouseID)
 	return response.Success(c, fiber.StatusOK, "Stocks retrieved", stocks)
 }
 
