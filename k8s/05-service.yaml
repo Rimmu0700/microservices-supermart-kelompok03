@@ -280,6 +280,66 @@ spec:
       port: 3306
       targetPort: 3306
 ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger-svc
+  namespace: supermart-k8s
+  labels:
+    app: jaeger
+    part-of: supermart
+    tier: observability
+spec:
+  type: ClusterIP
+  selector:
+    app: jaeger
+  ports:
+    - name: ui
+      port: 16686
+      targetPort: 16686
+    - name: otlp-grpc
+      port: 4317
+      targetPort: 4317
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-svc
+  namespace: supermart-k8s
+  labels:
+    app: prometheus
+    part-of: supermart
+    tier: observability
+spec:
+  type: ClusterIP
+  selector:
+    app: prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: 9090
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-metrics
+  namespace: supermart-k8s
+  labels:
+    app: inventory-service
+    part-of: supermart
+    tier: service
+spec:
+  clusterIP: None          # headless + privat: dipakai Prometheus (DNS SD) untuk men-scrape tiap Pod
+  selector:
+    app: inventory-service
+  ports:
+    - name: metrics
+      port: 9100
+      targetPort: 9100
+---
 
 #==================================================================================================
 # ANGGOTA 4 - ORDER      : order-service, payment-service, logistics-service
